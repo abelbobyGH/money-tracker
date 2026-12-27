@@ -107,7 +107,13 @@ export const shiftDay = (date, by) => {
   return isoDate(d);
 };
 
-const show = (date, options) => toDate(date).toLocaleDateString('en-GB', options);
+// Making a formatter is slow and using one is fast, so each kind is made once.
+const formatters = new Map();
+function show(date, options) {
+  const kind = JSON.stringify(options);
+  if (!formatters.has(kind)) formatters.set(kind, new Intl.DateTimeFormat('en-GB', options));
+  return formatters.get(kind).format(toDate(date));
+}
 const thisYear = (date) => date.slice(0, 4) === today().slice(0, 4);
 
 export const monthName = (month) =>
