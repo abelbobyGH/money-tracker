@@ -12,6 +12,11 @@ const p = await import(`${at}parse.js`);
 const b = await import(`${at}statement.js`);
 const c = await import(`${at}calendar.js`);
 const y = await import(`${at}year.js`);
+const k = await import(`${at}lock.js`);
+const sheets = await import(`${at}sheets.js`);
+const { openCategory } = await import(`${at}category.js`);
+const { changeEntry, addRepeat } = await import(`${at}entry.js`);
+const { pickFrom } = await import(`${at}menu.js`);
 
 const lines = [];
 let failed = 0;
@@ -170,6 +175,136 @@ const old = s.readBackup(JSON.stringify({ app: 'money-tracker', version: 1, save
 eq('a backup from the first version still loads', [old.entries.length, old.repeats, old.counts, old.upi], [1, [], { cash: null, bank: null }, { id: '', name: '' }]);
 const odd = s.readBackup(JSON.stringify({ app: 'money-tracker', entries: [], repeats: [{ amount: 1, start: 'x', kind: 'expense', every: 'month' }, null, 5], goals: [{ name: '<b>', target: 5, by: '2027-13', moves: [{ amount: 0, date: t }] }], people: [{ id: '"><x', name: 'A' }], settlements: [{ person: 'nobody', way: 'in', amount: 5, date: t }], trips: 'no', activeTrip: 'zz', counts: { cash: { amount: 1.5 } }, upi: { id: 'not an id' } })).state;
 eq('damaged parts are left out', [odd.repeats, odd.goals.map((g) => [g.by, g.moves]), /^[\w-]+$/.test(odd.people[0].id), odd.settlements, odd.trips, odd.activeTrip, odd.counts.cash, odd.upi.id], [[], [[null, []]], true, [], [], null, null, '']);
+
+// ---- themes ----
+s.commit((x) => { x.theme = 'coco'; x.mode = 'dark'; });
+const themed = JSON.parse(s.backupText());
+eq('a backup carries the theme', [s.readBackup(JSON.stringify(themed)).state.theme, s.readBackup(JSON.stringify(themed)).state.mode], ['coco', 'dark']);
+delete themed.theme;
+delete themed.mode;
+eq('an older backup keeps the theme in use', [s.readBackup(JSON.stringify(themed)).state.theme, s.readBackup(JSON.stringify(themed)).state.mode], ['coco', 'dark']);
+eq('an unknown theme is ignored', s.readBackup(JSON.stringify({ ...themed, theme: 'x"><b>', mode: 5 })).state.theme, 'backwater');
+s.eraseAll();
+eq('deleting everything keeps the theme', [s.state.theme, s.state.entries.length], ['coco', 0]);
+
+// ---- locked backups ----
+reset({ entries: [entry({ note: 'ചായ and a very private note', amount: 12345 })] });
+const secret = 'കുടുക്ക piggy bank';
+const file = await s.lockedBackup(secret);
+const locked = s.lockOf(file);
+eq('a locked backup shows nothing', ['private', '12345', 'entries', btoa('private').slice(0, 8)].filter((x) => file.includes(x)), []);
+eq('the password opens it', s.readBackup(await k.unlock(locked, secret)).state.entries, s.state.entries);
+eq('a stray space does not matter', (await k.unlock(locked, ` ${secret} `)) !== null, true);
+eq('a wrong password does not', [await k.unlock(locked, 'Kudukka piggy bank'), await k.unlock(locked, '')], [null, null]);
+eq('the same letters typed another way', await k.unlock(await k.lock('ok', 'caf\u00e9 1234'), 'cafe\u0301 1234'), 'ok');
+const swapped = locked.data.slice(0, 40) + (locked.data[40] === 'A' ? 'B' : 'A') + locked.data.slice(41);
+eq('a changed file does not open', await k.unlock({ ...locked, data: swapped }, secret), null);
+const twin = s.lockOf(await s.lockedBackup(secret));
+eq('two backups never look alike', [twin.salt === locked.salt, twin.iv === locked.iv, twin.data === locked.data], [false, false, false]);
+eq('big files work', (await k.unlock(await k.lock('ab'.repeat(1500000), secret), secret))?.length, 3000000);
+eq('other files are not locked backups', [s.backupText(), 'hello', '{}', '{"app":"money-tracker","locked":{"rounds":1e12,"salt":"a","iv":"a","data":"a"}}', '{"app":"other","locked":{}}'].map(s.lockOf), [null, null, null, null, null]);
+const refusal = (text) => { try { return !s.readBackup(text); } catch (error) { return error.message.startsWith('That file is not'); } };
+eq('a locked file is refused without its password', refusal(file), true);
+
+// ---- hidden amounts ----
+f.setHidden(true);
+eq('hidden amounts look the same', [f.money(5), f.money(123456789), f.shortMoney(500), f.shortMoney(9e9)], ['₹••••', '₹••••', '•••', '•••']);
+eq('real amounts stay available', f.realMoney(123456), '₹1,234.56');
+f.setCurrency('AED');
+eq('hidden in another currency', /^AED\s?••••$/.test(f.money(5)), true);
+f.setCurrency('INR');
+f.setHidden(false);
+eq('shown again', f.money(5000), '₹50');
+s.commit((x) => { x.hide = true; });
+const shownFile = JSON.stringify({ ...JSON.parse(s.backupText()), hide: false });
+eq('restoring keeps amounts hidden', s.readBackup(shownFile).state.hide, true);
+eq('a backup and an export keep the real amounts', [JSON.parse(s.backupText()).entries[0].amount, s.csvText().includes('123.45')], [12345, true]);
+
+// ---- deleting everything ----
+const DAMAGED = 'money-tracker-damaged';
+localStorage.setItem('money-tracker', '{"entries": [broken');
+s.reload();
+eq('records that can’t be read are kept aside', localStorage.getItem(DAMAGED), '{"entries": [broken');
+s.eraseAll();
+eq('deleting everything leaves no spare copy', [localStorage.getItem(DAMAGED), Object.keys(localStorage)], [null, ['money-tracker']]);
+
+// ---- one save for each sheet, and undo ----
+{
+  const people = [{ id: 'p1', name: 'Anu' }];
+  const sheet = () => document.querySelector('.sheet[open]');
+  const fill = (values) => { for (const [name, value] of Object.entries(values)) sheet().querySelector(`[name="${name}"]`).value = value; };
+  // Taps Save three times in a row, faster than the sheet can close.
+  const mash = () => { const save = sheet().querySelector('[type="submit"]'); for (let i = 0; i < 3; i++) save.click(); };
+  const tapUndo = () => document.querySelector('#toast button').click();
+
+  reset({ people, goals: [{ id: 'g', name: 'Trip', target: 5000, moves: [] }] });
+  sheets.openSettle('p1', 'in'); fill({ amount: '50' }); mash();
+  sheets.openGoalMove('g', 'in'); fill({ amount: '20' }); mash();
+  sheets.openTransfer('cash'); fill({ amount: '30' }); mash();
+  sheets.openGoal(null); fill({ name: 'Bike', target: '900' }); mash();
+  sheets.openTrip(null, () => {}); fill({ name: 'Munnar' }); mash();
+  openCategory(null, 'expense'); fill({ name: 'Pets' }); mash();
+  addRepeat(); fill({ amount: '90' }); sheet().querySelector('[name="category"]').click(); mash();
+  eq('many taps on Save add one of each', [s.state.settlements.length, s.state.goals[0].moves.length, s.state.transfers.length, s.state.goals.length, s.state.trips.length, s.state.categories.filter((x) => x.name === 'Pets').length, s.state.repeats.length], [1, 1, 1, 2, 1, 1, 1]);
+
+  sheets.changeSettlement(s.state.settlements[0].id); fill({ amount: '75' }); mash();
+  eq('a payment can be changed', s.state.settlements.map((x) => x.amount), [7500]);
+
+  const sorted = (x) => (Array.isArray(x) ? x.map(sorted) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((key) => [key, sorted(x[key])])) : x);
+  const now = () => JSON.stringify(sorted(s.state));
+  reset({ people, trips: [{ id: 't', name: 'Goa' }], activeTrip: 't', goals: [{ id: 'g', name: 'Trip', target: 5000, moves: [{ id: 'm', amount: 100, date: t }] }, { id: 'h', name: 'Bike', target: 9000 }],
+    settlements: [{ id: 'x', person: 'p1', way: 'in', amount: 500, date: t, method: 'UPI', created: 1 }], transfers: [{ id: 'y', to: 'cash', amount: 700, date: t, created: 1 }],
+    repeats: [rule({ category: 'food' })], entries: [entry({ trip: 't' }), entry({ category: 'other' }), entry({ category: 'food' })] });
+  const whole = now();
+  const undone = {};
+  for (const [name, open, press] of [
+    ['payment', () => sheets.changeSettlement('x'), '[data-remove]'], ['cash move', () => sheets.changeTransfer('y'), '[data-remove]'],
+    ['goal', () => sheets.openGoal('g'), '[data-remove]'], ['trip', () => sheets.openTrip('t'), '[data-remove]'],
+    ['category', () => openCategory('food'), '[data-delete]'], ['entry', () => changeEntry(s.state.entries.at(-1).id), '[data-delete]'],
+  ]) {
+    open();
+    sheet().querySelector(press).click();
+    const gone = now() !== whole && !sheet();
+    tapUndo();
+    undone[name] = [gone, now() === whole];
+  }
+  eq('deleting asks nothing, and undo puts everything back', undone, Object.fromEntries(Object.keys(undone).map((name) => [name, [true, true]])));
+  sheets.openTrip('t'); sheet().querySelector('[data-remove]').click();
+  s.commit((x) => { x.entries.push(entry({ note: 'added meanwhile' })); });
+  tapUndo();
+  eq('undo keeps what was added meanwhile', [s.state.trips.length, s.state.entries.length, s.state.entries.at(-1).note], [1, 4, 'added meanwhile']);
+  document.getElementById('toast').textContent = '';
+  history.replaceState(null, '', location.pathname);
+}
+
+// ---- the menu that finds anything ----
+{
+  const things = [{ name: 'Add an entry', more: 'new' }, { name: 'Budget and categories', more: 'limits' }, { name: 'Anu' }, { name: 'Jos\u00e9' }, { name: 'മീര' }, { name: 'New savings goal', more: 'add' }];
+  eq('finds by the start of any word', ['an', 'bud cat', 'jose', 'മീ', 'limit', 'goal new', 'udget', 'add'].map((x) => pickFrom(things, x).map((y) => y.name)),
+    [['Anu'], ['Budget and categories'], ['Jos\u00e9'], ['മീര'], ['Budget and categories'], ['New savings goal'], [], ['Add an entry', 'New savings goal']]);
+}
+
+// ---- every script is kept for use without internet, and fetched early ----
+{
+  const textOf = async (file) => (await fetch(`../web/${file}`)).text();
+  const page = await textOf('index.html');
+  const kept = [...(await textOf('sw.js?text')).matchAll(/'js\/([\w-]+\.js)'/g)].map((x) => x[1]);
+  const early = [...page.matchAll(/modulepreload" href="js\/([\w-]+\.js)"/g)].map((x) => x[1]);
+  const used = new Set();
+  const follow = async (name) => {
+    if (used.has(name)) return;
+    used.add(name);
+    const code = await textOf(`js/${name}`);
+    await Promise.all([...code.matchAll(/from '\.\/([\w-]+\.js)'/g)].map((x) => follow(x[1])));
+  };
+  await follow('app.js');
+  eq('no script is missing from the offline copy', [...used].filter((x) => !kept.includes(x)), []);
+  eq('no script is fetched late, or for nothing', [[...used].filter((x) => x !== 'app.js' && !early.includes(x)), early.filter((x) => !used.has(x))], [[], []]);
+}
+
+// ---- splitting a bill by what each person had ----
+reset();
+await (await import('./tests-bill.js')).billTests(eq);
 
 localStorage.clear();
 document.getElementById('result').textContent = `${failed ? `${failed} FAILED` : 'All passed'}, ${lines.length} checks\n\n${lines.join('\n')}`;

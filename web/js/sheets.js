@@ -1,11 +1,12 @@
 // Small forms: friends, settling up, goals, trips and account balances.
 
-import { state, person, trip, newId, isUpiId, fallbackCategory, METHODS } from './store.js';
-import { money, today, monthOf, shiftMonth, monthName, parseAmount, isRealDate, dayInText } from './format.js';
+import { state, person, trip, addOnce, takeOut, newId, isUpiId, fallbackCategory, METHODS, backupText, lockedBackup } from './store.js';
+import { money, realMoney, today, monthOf, shiftMonth, monthName, parseAmount, isRealDate } from './format.js';
 import { owedBy, hasHistory, expected } from './ledger.js';
 import { amountField, textField, dateField, selectField, openForm } from './fields.js';
-import { esc, openSheet, save, ask, toast } from './ui.js';
+import { esc, openSheet, save, saveWithUndo, ask, toast } from './ui.js';
 import { qrSvg } from './qr.js';
+import { unlock, tidyPassword } from './lock.js';
 
 const methodField = (value) => selectField('method', 'How', METHODS.map((m) => [m, m]), value);
 
@@ -18,11 +19,11 @@ function openName({ list, id, title, label, hint = '', remove, onRemove, done = 
     remove: existing ? remove : '',
     focus: 'name',
     onRemove,
-    onSubmit: ({ name }) => {
+    onSubmit: ({ name }, key) => {
       const value = name.value.trim();
       if (!value) return 'Type a name first.';
       if (state[list].some((x) => x.id !== id && x.name.toLowerCase() === value.toLowerCase())) return `You already have ${value}.`;
-      const next = id || newId();
+      const next = id || key;
       const ok = save((s) => {
         const item = s[list].find((x) => x.id === next);
         if (item) item.name = value;
@@ -45,27 +46,37 @@ export const openPerson = (id, done) => openName({
   // Someone with shared bills can't be removed without changing what those bills cost.
   remove: id && !hasHistory(id) ? 'Remove' : '',
   onRemove: () => {
+    const { item, out, back } = takeOut('people', id);
     location.hash = '#/friends';
-    return save((s) => { s.people = s.people.filter((p) => p.id !== id); });
+    return saveWithUndo(out, back, `${item.name} removed`);
   },
   done,
 });
 
-export function openSettle(id, way) {
+// Records a payment between friends, or changes one already recorded.
+export function openSettle(id, way, existing = null) {
   const { name } = person(id);
   const owed = owedBy(id);
-  const suggested = way === 'in' ? Math.max(0, owed) : Math.max(0, -owed);
+  const suggested = existing?.amount ?? (way === 'in' ? Math.max(0, owed) : Math.max(0, -owed));
   openForm({
     title: way === 'in' ? `${name} paid you` : `You paid ${name}`,
     intro: suggested ? '' : way === 'in' ? 'Use this for money they lent you too.' : 'Use this for money you lent them too.',
     body: amountField('amount', 'Amount', suggested, 'This changes what is owed, not your spending.')
-      + methodField(state.lastMethod) + dateField('date', 'Date', today()),
-    onSubmit: ({ amount, method, date }) => {
+      + methodField(existing?.method || state.lastMethod) + dateField('date', 'Date', existing?.date || today()),
+    remove: existing ? 'Delete' : '',
+    onRemove: () => {
+      const { out, back } = takeOut('settlements', existing.id);
+      return saveWithUndo(out, back, `Payment of ${money(existing.amount)} deleted`);
+    },
+    onSubmit: ({ amount, method, date }, key) => {
       const value = parseAmount(amount.value);
       if (!value) return 'Enter an amount first.';
       if (!isRealDate(date.value)) return 'Pick a date.';
+      const next = { amount: value, date: date.value, method: method.value };
       const ok = save((s) => {
-        s.settlements.push({ id: newId(), person: id, way, amount: value, date: date.value, method: method.value, created: Date.now() });
+        const saved = s.settlements.find((x) => x.id === existing?.id);
+        if (saved) Object.assign(saved, next);
+        else addOnce(s.settlements, { id: key, person: id, way, ...next, created: Date.now() });
       });
       if (ok) {
         const left = owedBy(id);
@@ -75,18 +86,10 @@ export function openSettle(id, way) {
     },
   });
 }
-
-export async function deleteSettlement(id) {
-  const s = state.settlements.find((x) => x.id === id);
-  const { name } = person(s.person);
-  const sure = await ask({
-    title: 'Delete this payment?',
-    body: `${s.way === 'in' ? `${name} paid you` : `You paid ${name}`} ${money(s.amount)}, ${dayInText(s.date)}. What is owed goes back to what it was before.`,
-    yes: 'Delete',
-    danger: true,
-  });
-  if (sure && save((x) => { x.settlements = x.settlements.filter((y) => y.id !== id); })) toast('Payment deleted');
-}
+export const changeSettlement = (id) => {
+  const found = state.settlements.find((x) => x.id === id);
+  openSettle(found.person, found.way, found);
+};
 
 export function openUpi(done = () => {}) {
   openForm({
@@ -95,7 +98,10 @@ export function openUpi(done = () => {}) {
     body: textField('upi', 'UPI ID', state.upi.id, { max: 97, hint: 'Like name@bank. Your UPI app shows it on your profile.', extra: 'inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false"' })
       + textField('name', 'Your name', state.upi.name, { max: 40 }),
     remove: state.upi.id ? 'Remove' : '',
-    onRemove: () => save((s) => { s.upi = { id: '', name: '' }; }),
+    onRemove: () => {
+      const before = { ...state.upi };
+      return saveWithUndo((s) => { s.upi = { id: '', name: '' }; }, (s) => { s.upi = before; }, 'UPI ID removed');
+    },
     onSubmit: ({ upi, name }) => {
       const id = upi.value.trim();
       if (!isUpiId(id)) return 'That does not look like a UPI ID. It should be like name@bank.';
@@ -118,9 +124,9 @@ export function openQr(id) {
   const { name } = person(id);
   const owed = owedBy(id);
   const dialog = openSheet(`
-    <h2>${esc(name)} can scan this to pay ${money(owed)}</h2>
+    <h2>${esc(name)} can scan this to pay ${realMoney(owed)}</h2>
     <p>Any UPI app works. Check that it shows ${esc(state.upi.name)} before they pay.</p>
-    <div class="qr">${qrSvg(upiLink(owed), `UPI QR code for ${money(owed)}`)}</div>
+    <div class="qr">${qrSvg(upiLink(owed), `UPI QR code for ${realMoney(owed)}`)}</div>
     <p class="qr-id">${esc(state.upi.id)} <button type="button" class="link" data-change>Change</button></p>
     <div class="sheet-actions">
       <button type="button" class="button quiet" data-close>Close</button>
@@ -132,7 +138,7 @@ export function openQr(id) {
 
 export async function remind(id) {
   const { name } = person(id);
-  const text = `Hi ${name}, you owe me ${money(owedBy(id))} for our shared bills.${state.upi.id && state.currency === 'INR' ? ` My UPI ID is ${state.upi.id}.` : ''}`;
+  const text = `Hi ${name}, you owe me ${realMoney(owedBy(id))} for our shared bills.${state.upi.id && state.currency === 'INR' ? ` My UPI ID is ${state.upi.id}.` : ''}`;
   if (navigator.share) {
     try { await navigator.share({ text }); } catch { /* they closed the share menu */ }
     return;
@@ -154,21 +160,20 @@ export const openTrip = (id, done) => openName({
   label: 'Name',
   hint: 'Like Goa, or College fest.',
   remove: 'Delete',
-  onRemove: async () => {
-    const used = state.entries.filter((e) => e.trip === id).length;
-    const sure = await ask({
-      title: `Delete ${trip(id).name}?`,
-      body: used ? `Its ${used} ${used === 1 ? 'entry stays' : 'entries stay'} in your history, without the trip.` : 'No entries use it.',
-      yes: 'Delete',
-      danger: true,
-    });
-    if (!sure) return false;
+  onRemove: () => {
+    const { item, out, back } = takeOut('trips', id);
+    const used = new Set(state.entries.filter((e) => e.trip === id).map((e) => e.id));
+    const on = state.activeTrip === id;
     location.hash = '#/trips';
-    return save((s) => {
-      s.trips = s.trips.filter((t) => t.id !== id);
-      if (s.activeTrip === id) s.activeTrip = null;
-      for (const e of s.entries) if (e.trip === id) delete e.trip;
-    });
+    return saveWithUndo((s) => {
+      out(s);
+      if (on) s.activeTrip = null;
+      for (const e of s.entries) if (used.has(e.id)) delete e.trip;
+    }, (s) => {
+      back(s);
+      if (on && !s.activeTrip) s.activeTrip = id;
+      for (const e of s.entries) if (used.has(e.id) && !e.trip) e.trip = id;
+    }, used.size ? `${item.name} deleted. Its entries stay in your history.` : `${item.name} deleted`);
   },
   done,
 });
@@ -187,18 +192,18 @@ export function openGoal(id) {
       + selectField('by', 'By when', [['', 'No date'], ...months.map((m) => [m, monthName(m)])], goal?.by || ''),
     focus: goal ? '' : 'name',
     remove: goal ? 'Delete' : '',
-    onRemove: async () => {
-      const sure = await ask({ title: `Delete ${goal.name}?`, body: 'The goal and its record of what you put aside will be deleted. This cannot be undone.', yes: 'Delete goal', danger: true });
-      return sure && save((s) => { s.goals = s.goals.filter((g) => g.id !== id); });
+    onRemove: () => {
+      const { item, out, back } = takeOut('goals', id);
+      return saveWithUndo(out, back, `${item.name} deleted`);
     },
-    onSubmit: ({ name, target, by }) => {
+    onSubmit: ({ name, target, by }, key) => {
       const value = { name: name.value.trim(), target: parseAmount(target.value), by: by.value || null };
       if (!value.name) return 'Say what you are saving for.';
       if (!value.target) return 'Enter how much you need.';
       return save((s) => {
         const existing = s.goals.find((g) => g.id === id);
         if (existing) Object.assign(existing, value);
-        else s.goals.push({ id: newId(), ...value, moves: [] });
+        else addOnce(s.goals, { id: key, ...value, moves: [] });
       });
     },
   });
@@ -211,12 +216,12 @@ export function openGoalMove(id, way) {
     title: way === 'in' ? `Put aside for ${goal.name}` : `Take out of ${goal.name}`,
     body: amountField('amount', 'Amount', 0, way === 'in' ? 'Savings do not count as spending.' : `${money(saved)} is put aside now.`),
     focus: 'amount',
-    onSubmit: ({ amount }) => {
+    onSubmit: ({ amount }, key) => {
       const value = parseAmount(amount.value);
       if (!value) return 'Enter an amount first.';
       if (way === 'out' && value > saved) return `Only ${money(saved)} is put aside.`;
       const ok = save((s) => {
-        s.goals.find((g) => g.id === id).moves.push({ id: newId(), amount: way === 'in' ? value : -value, date: today() });
+        addOnce(s.goals.find((g) => g.id === id).moves, { id: key, amount: way === 'in' ? value : -value, date: today() });
       });
       if (ok && way === 'in' && saved < goal.target && saved + value >= goal.target) toast(`You reached your goal for ${goal.name}!`);
       return ok;
@@ -248,7 +253,7 @@ async function settleCount(which, actual, before) {
   let record = false;
   if (gap) {
     record = await ask({
-      title: `${money(Math.abs(gap))} ${gap < 0 ? 'less' : 'more'} than expected`,
+      title: `${realMoney(Math.abs(gap))} ${gap < 0 ? 'less' : 'more'} than expected`,
       body: gap < 0
         ? 'You probably forgot to record some spending. Add it as one entry under Other? You can change it later.'
         : 'You probably forgot to record some money you received. Add it as one entry under Other? You can change it later.',
@@ -270,22 +275,101 @@ async function settleCount(which, actual, before) {
   if (ok) toast(gap || before === null ? `Your ${ACCOUNT[which]} is set to ${money(actual)}` : 'It matches exactly');
 }
 
-export function openTransfer(to) {
+// Records money moved between cash and bank, or changes a move already recorded.
+export function openTransfer(to, existing = null) {
   openForm({
     title: to === 'cash' ? 'Took out cash' : 'Paid in cash',
-    body: amountField('amount', 'Amount', 0, 'This moves money between cash and bank. It is not spending.') + dateField('date', 'Date', today()),
-    focus: 'amount',
-    onSubmit: ({ amount, date }) => {
+    body: amountField('amount', 'Amount', existing?.amount || 0, 'This moves money between cash and bank. It is not spending.')
+      + dateField('date', 'Date', existing?.date || today()),
+    focus: existing ? '' : 'amount',
+    remove: existing ? 'Delete' : '',
+    onRemove: () => {
+      const { out, back } = takeOut('transfers', existing.id);
+      return saveWithUndo(out, back, `Cash ${to === 'cash' ? 'withdrawal' : 'deposit'} of ${money(existing.amount)} deleted`);
+    },
+    onSubmit: ({ amount, date }, key) => {
       const value = parseAmount(amount.value);
       if (!value) return 'Enter an amount first.';
       if (!isRealDate(date.value)) return 'Pick a date.';
-      return save((s) => { s.transfers.push({ id: newId(), to, amount: value, date: date.value, created: Date.now() }); });
+      return save((s) => {
+        const saved = s.transfers.find((x) => x.id === existing?.id);
+        if (saved) Object.assign(saved, { amount: value, date: date.value });
+        else addOnce(s.transfers, { id: key, to, amount: value, date: date.value, created: Date.now() });
+      });
     },
   });
 }
+export const changeTransfer = (id) => {
+  const found = state.transfers.find((x) => x.id === id);
+  openTransfer(found.to, found);
+};
 
-export async function deleteTransfer(id) {
-  const t = state.transfers.find((x) => x.id === id);
-  const sure = await ask({ title: `Delete this ${money(t.amount)} move?`, body: `${t.to === 'cash' ? 'Took out cash' : 'Paid in cash'}, ${dayInText(t.date)}.`, yes: 'Delete', danger: true });
-  if (sure) save((s) => { s.transfers = s.transfers.filter((x) => x.id !== id); });
-}
+// ---- backups ----
+
+const SHORTEST = 8;
+const passwordField = (name, label, use, hint = '') => `
+  <label class="field"><span>${label}</span>
+    <input type="password" name="${name}" autocomplete="${use}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="200" enterkeyhint="done">${hint && `<small>${hint}</small>`}</label>`;
+const tick = (name, label) => `<label class="check"><input type="checkbox" name="${name}"><span>${label}</span></label>`;
+
+// Resolves with the file's text and whether it is locked, or null if they change their mind.
+export const openBackup = () => new Promise((resolve) => {
+  let made = null;
+  const dialog = openForm({
+    title: 'Save a backup',
+    body: `<div data-locked>
+        <p class="intro">A password locks the file, so nobody else can read it. If you forget the password, this backup can’t be opened, by you or anyone else.</p>
+        ${passwordField('password', 'Password', 'new-password', `At least ${SHORTEST} characters. A few words together work well.`)}
+        ${passwordField('again', 'Type it again', 'new-password')}
+      </div>
+      <p class="intro" data-plain hidden>Anyone who gets this file can read all your records.</p>
+      ${tick('plain', 'Save without a password')}`,
+    yes: 'Save backup',
+    keep: false, // passwords are not kept once a sheet closes
+    busy: 'Locking…',
+    onSubmit: async ({ password, again, plain }) => {
+      if (plain.checked) {
+        made = { text: backupText(), locked: false };
+        return true;
+      }
+      if (tidyPassword(password.value).length < SHORTEST) return `Use at least ${SHORTEST} characters.`;
+      if (tidyPassword(password.value) !== tidyPassword(again.value)) return 'The two passwords are not the same.';
+      try {
+        const text = await lockedBackup(password.value);
+        if (dialog.open) made = { text, locked: true }; // unless they cancelled meanwhile
+        return true;
+      } catch {
+        return 'This browser can’t lock files. You can still save without a password.';
+      }
+    },
+  });
+  dialog.querySelector('[name="plain"]').addEventListener('change', (e) => {
+    dialog.querySelector('[data-locked]').hidden = e.target.checked;
+    dialog.querySelector('[data-plain]').hidden = !e.target.checked;
+  });
+  dialog.addEventListener('close', () => resolve(made));
+});
+
+// Resolves with the text inside a locked backup, or null if they change their mind.
+export const openLocked = (locked) => new Promise((resolve) => {
+  let text = null;
+  const dialog = openForm({
+    title: 'This backup is locked',
+    intro: 'Type the password you chose when you saved it.',
+    body: passwordField('password', 'Password', 'current-password') + tick('show', 'Show the password'),
+    yes: 'Open',
+    keep: false,
+    busy: 'Opening…',
+    focus: 'password',
+    onSubmit: async ({ password }) => {
+      if (!password.value) return 'Type the password first.';
+      const found = await unlock(locked, password.value);
+      if (found === null) return 'That password does not open this backup. Check it and try again.';
+      if (dialog.open) text = found;
+      return true;
+    },
+  });
+  const field = dialog.querySelector('[name="password"]');
+  dialog.querySelector('[name="show"]').addEventListener('change', (e) => { field.type = e.target.checked ? 'text' : 'password'; });
+  dialog.addEventListener('close', () => resolve(text));
+});

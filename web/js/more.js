@@ -9,9 +9,13 @@ import { esc } from './ui.js';
 import { owedBy, expected, goalProgress } from './ledger.js';
 import { nextDate, monthlyCost } from './repeat.js';
 import { yearFacts } from './year.js';
-import { view, percent, shareOf, entryRow, repeatRow, backTop } from './screens.js';
+import { THEMES, MODES } from './themes.js';
+import { isCoco, sticker, nap } from './coco.js';
+import { view, percent, shareOf, entryRow, repeatRow, backTop, peek, amountLabel } from './screens.js';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+// A header with only a title. In the Coco theme its sticker sits beside it.
+const titleBand = (title, name) => `<header class="band ${isCoco() ? 'short' : ''}">${backTop(title, '#/more')}${sticker(name)}</header>`;
 const pencil = (action, id, label) => `<button type="button" class="icon-button" data-do="${action}" data-id="${id}" aria-label="${label}">${icon('pencil')}</button>`;
 
 // ---- More ----
@@ -27,18 +31,38 @@ export function more() {
     <span class="tile">${icon(name)}</span>
     <span class="row-text"><b>${title}</b><small>${under}</small></span>${icon('right')}</a></li>`;
   return `
-    <header class="band"><div class="band-top"><h1 tabindex="-1">More</h1></div></header>
+    <header class="band"><div class="band-top"><h1 tabindex="-1">More</h1><span class="band-tools"><button type="button" class="icon-button" data-do="menu" aria-label="Find anything">${icon('search')}</button>${peek()}</span></div></header>
     <section><ul class="rows">
       ${link('#/budget', 'gauge', 'Budget and categories', state.budget ? `${money(state.budget)} a month` : 'Set a monthly budget and limits')}
       ${link('#/repeats', 'repeat', 'Repeating entries', state.repeats.length ? `${plural(state.repeats.length, 'entry', 'entries')}, about ${money(monthlyCost())} a month` : 'Rent, recharges and subscriptions')}
       ${link('#/friends', 'people', 'Friends', toYou || byYou ? [toYou && `${money(toYou)} owed to you`, byYou && `you owe ${money(byYou)}`].filter(Boolean).join(', ') : 'Split bills and settle up')}
+      ${link('#/bill', 'receipt', 'Split a bill', state.bill ? 'Carry on with the one you started' : 'From a photo, by what each person had')}
       ${link('#/goals', 'flag', 'Savings goals', state.goals.length ? `${money(aside)} put aside` : 'Save up for something')}
       ${link('#/trips', 'plane', 'Trips and events', state.trips.length ? plural(state.trips.length, 'trip or event', 'trips and events') : 'See what a trip cost in total')}
       ${link('#/balances', 'wallet', 'Cash and bank', cash === null && bank === null ? 'Check nothing is missing' : [cash !== null && `${money(cash)} cash`, bank !== null && `${money(bank)} in bank`].filter(Boolean).join(', '))}
       ${link('#/import', 'load', 'Import a bank statement', 'Add what you missed from a CSV file')}
       ${link('#/year', 'star', 'Year in review', `Your ${today().slice(0, 4)} so far`)}
+      ${link('#/theme', 'palette', 'Theme', THEMES.find((t) => t.id === state.theme).name)}
       ${link('#/settings', 'sliders', 'Settings', 'Backup, currency and install')}
     </ul></section>`;
+}
+
+// ---- Theme ----
+
+export function themeScreen() {
+  const card = ({ id, name, about }) => `<label class="theme ${id === 'coco' ? 'wide' : ''}">
+    <input type="radio" name="theme" value="${id}" ${id === state.theme ? 'checked' : ''}>
+    <span class="theme-card">
+      <img src="art/place-${id}.webp" alt="" decoding="sync" style="--blur:var(--blur-${id})">
+      <span class="theme-name"><b>${name}</b>${icon('check')}<small>${about}</small></span>
+    </span></label>`;
+  return `
+    <header class="band">${backTop('Theme', '#/more')}</header>
+    <section class="bare"><fieldset class="themes"><legend class="sr">Color theme</legend>${THEMES.map(card).join('')}</fieldset></section>
+    <section class="bare"><h2>Light or dark</h2>
+      <fieldset class="segments thirds"><legend class="sr">Light or dark</legend>
+        ${MODES.map(([id, name]) => `<label><input type="radio" name="mode" value="${id}" ${id === state.mode ? 'checked' : ''}><span>${name}</span></label>`).join('')}
+      </fieldset></section>`;
 }
 
 // ---- Repeating entries ----
@@ -46,10 +70,10 @@ export function more() {
 export function repeats() {
   const list = state.repeats.map((r) => ({ r, next: nextDate(r) })).sort((a, b) => (a.next < b.next ? -1 : 1));
   return `
-    <header class="band">
-      ${backTop('Repeating entries', '#/more')}
-      ${list.length ? `<p class="hero-label">About</p><p class="hero">${money(monthlyCost())}</p><p class="hero-note">of spending a month</p>` : ''}
-    </header>
+    ${list.length ? `<header class="band">
+      ${backTop('Repeating entries', '#/more')}${sticker('sleep')}
+      ${amountLabel('About')}<p class="hero">${money(monthlyCost())}</p><p class="hero-note">of spending a month</p>
+    </header>` : titleBand('Repeating entries', 'sleep')}
     <section>
       ${list.length ? `<ul class="rows">${list.map(({ r, next }) => repeatRow(r, next, EVERY[r.every])).join('')}</ul>`
         : '<p class="hint">Add rent, recharges, subscriptions or an allowance once. Each one then adds itself on its day, and bills still to come are set aside from what you have left to spend.</p>'}
@@ -71,16 +95,19 @@ export function friends() {
     <span class="row-text"><b>${esc(p.name)}</b><small>${p.owed > 0 ? 'owes you' : p.owed < 0 ? 'you owe' : 'settled up'}</small></span>
     ${p.owed ? `<span class="row-amount ${p.owed > 0 ? 'income' : ''}">${money(Math.abs(p.owed))}</span>` : ''}${icon('right')}</a></li>`;
   return `
-    <header class="band">
-      ${backTop('Friends', '#/more')}
-      ${open.length ? `<p class="hero-label">${net >= 0 ? 'Owed to you' : 'You owe'}${toYou && byYou ? ' overall' : ''}</p><p class="hero">${money(Math.abs(net))}</p>
-        ${toYou && byYou ? `<p class="hero-note">You are owed ${money(toYou)} and you owe ${money(byYou)}.</p>` : ''}` : ''}
-    </header>
+    ${open.length ? `<header class="band">
+      ${backTop('Friends', '#/more')}${sticker('fetch')}
+      ${amountLabel(`${net >= 0 ? 'Owed to you' : 'You owe'}${toYou && byYou ? ' overall' : ''}`)}<p class="hero">${money(Math.abs(net))}</p>
+      ${toYou && byYou ? `<p class="hero-note">You are owed ${money(toYou)} and you owe ${money(byYou)}.</p>` : ''}
+    </header>` : titleBand('Friends', 'fetch')}
     ${open.length ? `<section><ul class="rows">${open.map(row).join('')}</ul></section>` : ''}
     <section>
       ${list.length ? '' : '<p class="hint">When you pay for others, enter the whole bill and tap Split. Only your share counts as spending, and what each friend owes shows up here.</p>'}
       ${even.length ? `<h2>Settled up</h2><ul class="rows">${even.map(row).join('')}</ul>` : ''}
-      <button type="button" class="button ${list.length ? 'quiet' : ''}" data-do="new-person">Add a friend</button>
+      <div class="stack">
+        <a class="button" href="#/bill">${icon('receipt')}Split a bill from a photo</a>
+        <button type="button" class="button quiet" data-do="new-person">Add a friend</button>
+      </div>
     </section>`;
 }
 
@@ -102,7 +129,7 @@ export function personScreen(id) {
   return `
     <header class="band">
       ${backTop(p.name, '#/friends', pencil('edit-person', id, 'Change name'))}
-      <p class="hero-label">${owed > 0 ? 'Owes you' : owed < 0 ? 'You owe' : 'Between you'}</p>
+      ${owed ? amountLabel(owed > 0 ? 'Owes you' : 'You owe') : '<p class="hero-label">Between you</p>'}
       <p class="hero">${owed ? money(Math.abs(owed)) : 'Settled up'}</p>
     </header>
     <section>
@@ -139,7 +166,7 @@ export function goals() {
     </li>`;
   };
   return `
-    <header class="band">${backTop('Savings goals', '#/more')}</header>
+    ${titleBand('Savings goals', state.goals.some((g) => !goalProgress(g).left) ? 'rich' : 'save')}
     <section>
       ${state.goals.length ? `<ul class="goals">${state.goals.map(row).join('')}</ul>`
         : '<p class="hint">Say what you are saving for and by when. You will see how much to put aside each month to get there.</p>'}
@@ -157,7 +184,7 @@ const tripDates = (entries) => {
 
 export function trips() {
   return `
-    <header class="band">${backTop('Trips and events', '#/more')}</header>
+    ${titleBand('Trips and events', 'leap')}
     <section>
       ${state.trips.length ? `<ul class="rows">${state.trips.map((t) => {
         const entries = tripEntries(t.id);
@@ -178,8 +205,8 @@ export function tripScreen(id) {
   const on = state.activeTrip === id;
   return `
     <header class="band">
-      ${backTop(t.name, '#/trips', pencil('edit-trip', id, 'Change or delete'))}
-      <p class="hero-label">Total cost</p>
+      ${backTop(t.name, '#/trips', pencil('edit-trip', id, 'Change or delete'))}${sticker('leap')}
+      ${amountLabel('Total cost')}
       <p class="hero">${money(spent)}</p>
       <p class="hero-note">${tripDates(entries)}</p>
       <button type="button" class="button on-band" data-do="${on ? 'stop-trip' : 'start-trip'}" data-id="${id}">${on ? 'Stop adding new entries here' : 'Add new entries here'}</button>
@@ -207,7 +234,7 @@ export function balances() {
   };
   const moves = [...state.transfers].sort(newestFirst).slice(0, 10);
   return `
-    <header class="band">${backTop('Cash and bank', '#/more')}
+    <header class="band">${backTop('Cash and bank', '#/more', peek())}${sticker('rich')}
       <p class="hero-note">Enter what you have, then check again in a few days. A gap means something was not recorded.</p></header>
     ${block('cash', 'Cash', 'Count what is in your wallet to start.')}
     ${block('bank', 'Bank', 'Copy the balance from your bank app to start. UPI, card and bank payments all come out of it.')}
@@ -218,7 +245,7 @@ export function balances() {
         <button type="button" class="button quiet" data-do="transfer" data-id="cash">Took out cash</button>
         <button type="button" class="button quiet" data-do="transfer" data-id="bank">Paid in cash</button>
       </div>
-      ${moves.length ? `<ul class="rows">${moves.map((t) => `<li><button type="button" class="row" data-do="delete-transfer" data-id="${t.id}">
+      ${moves.length ? `<ul class="rows">${moves.map((t) => `<li><button type="button" class="row" data-do="change-transfer" data-id="${t.id}">
         <span class="tile">${icon(t.to === 'cash' ? 'wallet' : 'bank')}</span>
         <span class="row-text"><b>${t.to === 'cash' ? 'Took out cash' : 'Paid in cash'}</b><small>${dayLabel(t.date)}</small></span>
         <span class="row-side">${money(t.amount)}</span></button></li>`).join('')}</ul>` : ''}
@@ -233,7 +260,7 @@ export function importScreen() {
     <input type="file" id="statement-file" accept=".csv,text/csv,text/plain,.txt" hidden>`;
   if (!file) {
     return `
-      <header class="band">${backTop('Import a bank statement', '#/more')}</header>
+      ${titleBand('Import a bank statement', 'list')}
       <section>
         <p class="hint">Download your statement as CSV from your bank’s website or app. If it only offers Excel, open that in Sheets and save it as CSV.</p>
         <p class="hint">The file is read on this phone and not sent anywhere. You choose what to add.</p>
@@ -253,7 +280,7 @@ export function importScreen() {
     <span class="row-amount ${r.kind}">${r.kind === 'income' ? '+' : ''}${money(r.amount)}</span>
   </li>`;
   return `
-    <header class="band">${backTop('Import a bank statement', '#/more')}
+    <header class="band">${backTop('Import a bank statement', '#/more', peek())}
       <p class="hero-note">${plural(fresh.length, 'new entry', 'new entries')} in ${esc(file.name)}${known.length ? `, and ${known.length} you already recorded` : ''}.</p></header>
     <section>
       ${fresh.length ? `<h2>New</h2><p class="hint">Check the categories. Later imports learn from what you choose.</p><ul class="rows">${fresh.map(row).join('')}</ul>`
@@ -286,7 +313,7 @@ export function yearScreen() {
         <button type="button" class="icon-button" data-do="year" data-id="-1" aria-label="Previous year" ${year > first ? '' : 'disabled'}>${icon('left')}</button>
         <button type="button" class="icon-button" data-do="year" data-id="1" aria-label="Next year" ${year < now ? '' : 'disabled'}>${icon('right')}</button>
       </div>
-      ${facts ? `<p class="hero-label">Spent${year === now ? ' so far' : ''}</p><p class="hero">${money(facts.total)}</p>
+      ${facts ? `${amountLabel(`Spent${year === now ? ' so far' : ''}`)}<p class="hero">${money(facts.total)}</p>
         ${facts.received ? `<p class="hero-note">${money(facts.received)} received, over ${plural(facts.count, 'entry', 'entries')}</p>` : ''}` : ''}
     </header>
     ${facts ? `<section><ul class="facts">${facts.facts.map((f) => `<li>
@@ -294,8 +321,8 @@ export function yearScreen() {
       <section>
         <h2>Share it</h2>
         <canvas id="year-picture" role="img" aria-label="Picture of your ${year} in review"></canvas>
-        <label class="check"><input type="checkbox" id="year-amounts" ${view.yearAmounts ? 'checked' : ''}><span>Show amounts in the picture</span></label>
+        ${state.hide ? '' : `<label class="check"><input type="checkbox" id="year-amounts" ${view.yearAmounts ? 'checked' : ''}><span>Show amounts in the picture</span></label>`}
         <button type="button" class="button wide" data-do="share-year">Share picture</button>
       </section>`
-    : `<section class="empty"><p>No spending recorded for ${year}.</p></section>`}`;
+    : `<section class="empty">${nap()}<p>No spending recorded for ${year}.</p></section>`}`;
 }

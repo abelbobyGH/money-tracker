@@ -1,5 +1,6 @@
 # Real records: backups, exports and bank statements must never be uploaded.
 *.csv
+kudukka-*.json
 money-tracker-*.json
 my-year-*.png
 

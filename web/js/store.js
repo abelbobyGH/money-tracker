@@ -2,13 +2,20 @@
 
 import { CURRENCIES, isRealDate, monthOf, dayOf, today } from './format.js';
 import { CATEGORY_ICONS } from './icons.js';
+import { THEMES, MODES } from './themes.js';
+import { lock, isLock } from './lock.js';
 
+// The app's first name. Changing these would hide records and backups made before Kudukka.
 const KEY = 'money-tracker';
 const APP = 'money-tracker';
+const DAMAGED = `${KEY}-damaged`; // a copy of records that could not be read back
 export const METHODS = ['UPI', 'Cash', 'Card', 'Bank'];
 export const EVERY = { week: 'Every week', month: 'Every month', year: 'Every year' };
 
 const starter = () => ({
+  theme: 'backwater',
+  mode: 'auto', // light, dark, or whatever the phone uses
+  hide: false, // whether amounts are covered on screen
   currency: 'INR',
   budget: null,
   lastMethod: 'UPI',
@@ -44,11 +51,15 @@ const starter = () => ({
   counts: { cash: null, bank: null }, // the last balance the person checked
   transfers: [], // cash taken out of the bank, or paid in
   upi: { id: '', name: '' },
+  bill: null, // the bill being split now, so it survives a trip to another app
 });
 
 export const fallbackCategory = (kind) => (kind === 'income' ? 'other-income' : 'other');
 export const isFallback = (id) => id === 'other' || id === 'other-income';
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+// Adds something new to a saved list. A sheet gives what it makes one id when it opens, so
+// however many taps its Save button gets, it is added once.
+export const addOnce = (list, item) => { if (!list.some((x) => x.id === item.id)) list.push(item); };
 
 // ---- reading and checking ----
 
@@ -74,6 +85,9 @@ function cleanList(raw, fix) {
 // Rebuilds a state object from untrusted JSON, keeping only fields the app knows.
 function clean(raw) {
   const state = starter();
+  if (THEMES.some((t) => t.id === raw.theme)) state.theme = raw.theme;
+  if (MODES.some(([id]) => id === raw.mode)) state.mode = raw.mode;
+  state.hide = raw.hide === true;
   if (CURRENCIES.some((c) => c.code === raw.currency)) state.currency = raw.currency;
   if (isAmount(raw.budget)) state.budget = raw.budget;
   if (METHODS.includes(raw.lastMethod)) state.lastMethod = raw.lastMethod;
@@ -152,6 +166,24 @@ function clean(raw) {
   }
   if (isUpiId(raw.upi?.id)) state.upi = { id: raw.upi.id, name: text(raw.upi.name, 40) };
 
+  const b = raw.bill;
+  if (b && typeof b === 'object') {
+    const line = (x, ok) => text(x.name, 40) && Number.isSafeInteger(x.amount) && ok && { name: text(x.name, 40), amount: x.amount };
+    state.bill = {
+      place: text(b.place, 40),
+      date: isRealDate(b.date) ? b.date : null,
+      items: cleanList(b.items, (x) => { const kept = line(x, x.amount > 0 && x.qty > 0 && x.qty < 1000); return kept && { ...kept, qty: x.qty }; }),
+      charges: cleanList(b.charges, (x) => line(x, x.amount !== 0)),
+      total: isAmount(b.total) ? b.total : null,
+      // Who was there: "me", friends' ids, and names that are not friends yet.
+      people: [...new Set(Array.isArray(b.people) ? b.people : [])].filter((p) => p === 'me' || people.has(p)),
+      others: [...new Set((Array.isArray(b.others) ? b.others : []).map((n) => text(n, 24)))].filter(Boolean),
+      text: typeof b.text === 'string' ? b.text.slice(0, 2000) : '',
+      payer: text(b.payer, 40) || 'me',
+      read: b.read === true,
+    };
+  }
+
   const given = Array.isArray(raw.entries) ? raw.entries.length : 0;
   return { state, skipped: given - state.entries.length };
 }
@@ -162,11 +194,11 @@ function load() {
     saved = localStorage.getItem(KEY);
     if (!saved) return starter();
     const { state, skipped } = clean(JSON.parse(saved));
-    if (skipped) localStorage.setItem(`${KEY}-damaged`, saved);
+    if (skipped) localStorage.setItem(DAMAGED, saved);
     return state;
   } catch {
     // Keep the unreadable copy instead of letting the next save write over it.
-    try { if (saved) localStorage.setItem(`${KEY}-damaged`, saved); } catch { /* storage is blocked */ }
+    try { if (saved) localStorage.setItem(DAMAGED, saved); } catch { /* storage is blocked */ }
     return starter();
   }
 }
@@ -186,6 +218,17 @@ export function commit(change) {
   }
   state = next;
   return true;
+}
+
+// Taking something out of a saved list, and putting it back where it was.
+export function takeOut(list, id) {
+  const at = state[list].findIndex((x) => x.id === id);
+  const item = state[list][at];
+  return {
+    item,
+    out: (s) => { s[list] = s[list].filter((x) => x.id !== id); },
+    back: (s) => { if (!s[list].some((x) => x.id === id)) s[list].splice(at, 0, structuredClone(item)); },
+  };
 }
 
 // ---- questions about the data ----
@@ -228,21 +271,41 @@ export function search(query) {
 
 // ---- backup ----
 
-export const backupText = () => JSON.stringify({ app: APP, version: 2, saved: today(), ...state }, null, 1);
+export const backupText = () => JSON.stringify({ app: APP, version: 2, saved: today(), ...state, bill: null }, null, 1);
+
+export const lockedBackup = async (password) => JSON.stringify({
+  app: APP,
+  version: 3,
+  about: 'A Kudukka backup, locked with a password. Restore it in the app under Settings.',
+  locked: await lock(backupText(), password),
+}, null, 1);
+
+const parse = (fileText) => {
+  try { return JSON.parse(fileText); } catch { return null; }
+};
+// The locked part of a backup that needs a password, or null for any other file.
+export const lockOf = (fileText) => {
+  const raw = parse(fileText);
+  return raw?.app === APP && isLock(raw.locked) ? raw.locked : null;
+};
 
 export function readBackup(fileText) {
-  let raw;
-  try { raw = JSON.parse(fileText); } catch { raw = null; }
+  const raw = parse(fileText);
   if (raw?.app !== APP || !Array.isArray(raw.entries)) {
-    throw new Error('That file is not a Money Tracker backup. Your records have not changed.');
+    throw new Error('That file is not a Kudukka backup. Your records have not changed.');
   }
-  return { ...clean(raw), saved: isRealDate(raw.saved) ? raw.saved : null };
+  // Backups from before themes keep the colors in use now. Hidden amounts always stay hidden.
+  return { ...clean({ theme: state.theme, mode: state.mode, ...raw, hide: state.hide }), saved: isRealDate(raw.saved) ? raw.saved : null };
 }
 
 export const replaceAll = (next) => commit((s) => {
   for (const key of Object.keys(s)) s[key] = next[key];
 });
-export const eraseAll = () => replaceAll({ ...starter(), currency: state.currency });
+export function eraseAll() {
+  const ok = replaceAll({ ...starter(), currency: state.currency, theme: state.theme, mode: state.mode });
+  if (ok) localStorage.removeItem(DAMAGED);
+  return ok;
+}
 
 export function csvText() {
   const cell = (value) => {

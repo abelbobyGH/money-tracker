@@ -1,5 +1,6 @@
 // Form fields, and the sheet most small forms use.
 
+import { newId } from './store.js';
 import { symbol, tidyAmount, amountForEditing } from './format.js';
 import { esc, openSheet } from './ui.js';
 
@@ -31,9 +32,10 @@ export const tidyWhileTyping = (input) => input.addEventListener('input', () => 
   input.setSelectionRange(at, at);
 });
 
-// `onSubmit` gets the form's fields. It returns a sentence to show as an error, false
-// to stay open, or anything else to close.
-export function openForm({ title, intro = '', body, yes = 'Save', remove = '', focus = '', onSubmit, onRemove }) {
+// `onSubmit` gets the form's fields and an id for whatever the sheet makes. It returns a
+// sentence to show as an error, false to stay open, or anything else to close. If it takes a while it returns a promise of
+// one of those, and the button says `busy` until then.
+export function openForm({ title, intro = '', body, yes = 'Save', busy = yes, remove = '', focus = '', keep = true, onSubmit, onRemove }) {
   const dialog = openSheet(`
     <form novalidate>
       <h2>${esc(title)}</h2>
@@ -46,21 +48,29 @@ export function openForm({ title, intro = '', body, yes = 'Save', remove = '', f
           : '<button type="button" class="button quiet" data-close>Cancel</button>'}
         <button class="button" type="submit">${esc(yes)}</button>
       </div>
-    </form>`, { label: title });
+    </form>`, { label: title, keep });
+  const key = newId();
   const form = dialog.querySelector('form');
   form.querySelectorAll('[inputmode="decimal"]').forEach(tidyWhileTyping);
   form.addEventListener('input', () => { dialog.querySelector('.error').textContent = ''; });
-  form.addEventListener('submit', (e) => {
+  const button = form.querySelector('[type="submit"]');
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const result = onSubmit(form.elements);
+    if (button.disabled || !dialog.open) return; // a second tap while it closes
+    let result = onSubmit(form.elements, key);
+    if (result instanceof Promise) {
+      Object.assign(button, { disabled: true, textContent: busy });
+      result = await result;
+      Object.assign(button, { disabled: false, textContent: yes });
+    }
     if (typeof result === 'string') {
       const error = dialog.querySelector('.error');
       error.textContent = result;
       error.scrollIntoView({ block: 'nearest' });
     } else if (result !== false) dialog.close();
   });
-  dialog.querySelector('[data-remove]')?.addEventListener('click', async () => {
-    if (await onRemove() !== false) dialog.close();
+  dialog.querySelector('[data-remove]')?.addEventListener('click', () => {
+    if (dialog.open && onRemove() !== false) dialog.close();
   });
   if (focus) form.elements[focus].focus();
   return dialog;

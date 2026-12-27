@@ -4,7 +4,7 @@ import {
   state, entriesIn, latest, sum, groupTotals, category, categoriesOf, person, trip, spentIn, spentUpTo, search,
 } from './store.js';
 import {
-  money, shortMoney, CURRENCIES, today, monthOf, dayOf, daysIn, shiftDay, shiftMonth, monthName, monthShort, dayLabel,
+  money, realMoney, shortMoney, CURRENCIES, today, monthOf, dayOf, daysIn, shiftDay, shiftMonth, monthName, monthShort, dayLabel,
   dayInText, isRealDate,
 } from './format.js';
 import { icon } from './icons.js';
@@ -12,9 +12,10 @@ import { esc } from './ui.js';
 import { billsLeft, comingUp } from './repeat.js';
 import { calendar } from './calendar.js';
 import { parseLine } from './parse.js';
+import { isCoco, cocoSvg, sticker, nap, lettering } from './coco.js';
 
 // What the person is looking at. Not saved.
-export const view = { month: monthOf(today()), query: '', category: '', day: '', line: '', year: '', yearAmounts: false, statement: null };
+export const view = { month: monthOf(today()), query: '', category: '', day: '', line: '', year: '', yearAmounts: false, statement: null, cocoAt: null, find: false };
 
 const now = () => monthOf(today());
 export const percent = (part, all) => Math.min(100, Math.max(0, (part / all) * 100));
@@ -31,11 +32,15 @@ export const entryRow = (e, { withDate = false, withTrip = true } = {}) => {
   </button></li>`;
 };
 
+// The eye, which covers every amount in the app or shows them again.
+export const peek = (look = 'icon-button') => `<button type="button" class="${look}" data-do="peek" aria-label="${state.hide ? 'Show' : 'Hide'} amounts">${icon(state.hide ? 'shut' : 'eye')}</button>`;
+export const amountLabel = (text) => `<p class="hero-label">${text}${peek('peek')}</p>`;
+
 const monthPicker = () => `
   <div class="month-picker">
-    <button type="button" class="icon-button" data-month="-1" aria-label="Previous month">${icon('left')}</button>
+    <button type="button" class="icon-button" data-month="-1" aria-label="Previous month" title="Previous month (←)" aria-keyshortcuts="ArrowLeft">${icon('left')}</button>
     <h1 tabindex="-1" aria-live="polite">${monthName(view.month)}</h1>
-    <button type="button" class="icon-button" data-month="1" aria-label="Next month">${icon('right')}</button>
+    <button type="button" class="icon-button" data-month="1" aria-label="Next month" title="Next month (→)" aria-keyshortcuts="ArrowRight">${icon('right')}</button>
   </div>`;
 
 export const backTop = (title, href, action = '') => `<div class="band-top">
@@ -57,14 +62,13 @@ export function home() {
     .filter((c) => c.spent >= c.limit * 0.8)
     .sort((a, b) => b.spent / b.limit - a.spent / a.limit);
 
+  const settingsLink = `<a class="icon-button" href="#/settings" aria-label="Settings">${icon('sliders')}</a>`;
   return `
-    <header class="band">
-      <div class="band-top">
-        <h1 tabindex="-1">${monthName(month)}</h1>
-        <a class="icon-button" href="#/settings" aria-label="Settings">${icon('sliders')}</a>
-      </div>
+    ${isCoco() ? `<div class="top">${lettering()}${settingsLink}</div>` : ''}
+    <header class="band home">
+      ${isCoco() ? `${hello()}${monthJump(month)}` : `<div class="band-top">${monthJump(month)}${settingsLink}</div>`}
       ${state.budget ? budgetHero(month, spent) : `
-        <p class="hero-label">Spent so far</p>
+        ${amountLabel('Spent so far')}
         <p class="hero">${money(spent)}</p>
         ${received ? `<p class="hero-note">${money(received)} received</p>` : ''}
         <button type="button" class="button on-band" data-budget>Set a monthly budget</button>`}
@@ -92,10 +96,44 @@ export function home() {
     ${backupNudge()}`;
 }
 
+// How Coco feels about the month so far.
+function mood() {
+  if (!state.entries.length) return 'asleep';
+  const aside = billsLeft().reduce((n, b) => n + b.rule.amount, 0);
+  return state.budget && spentIn(now()) + aside > state.budget ? 'worried' : 'happy';
+}
+
+// Coco with the pot. In sunglasses if the month ends within the budget.
+function hello() {
+  const feels = mood();
+  const last = dayOf(today()) === daysIn(now());
+  const name = feels === 'asleep' && !state.budget ? 'sleep' : feels === 'happy' && state.budget && last ? 'rich' : 'hug';
+  return `<button type="button" class="hello" data-do="coco" data-id="${feels}" aria-label="Coco the dachshund">${sticker(name)}</button>`;
+}
+
+// The month's name, which opens a list of earlier months.
+function monthJump(month) {
+  const earlier = [...new Set(state.entries.map((e) => monthOf(e.date)))].filter((m) => m < month).sort().reverse();
+  const title = `<h1 tabindex="-1">${monthName(month)}</h1>`;
+  if (!earlier.length) return `<div class="month-jump">${title}</div>`;
+  return `<div class="month-jump">${title}${icon('down')}<select id="month-jump" aria-label="See another month">
+    <option value="">${monthName(month)}</option>${earlier.map((m) => `<option value="${m}">${monthName(m)}</option>`).join('')}</select></div>`;
+}
+
+// Coco walks along the budget bar, nose at the last rupee spent. `at` is how far along, from 0 to 1.
+function coco(at) {
+  if (!isCoco()) return '';
+  const feels = mood();
+  const from = view.cocoAt ?? at;
+  view.cocoAt = at;
+  return `<button type="button" class="coco ${feels} ${Math.abs(from - at) > 0.002 ? 'walking' : ''}" style="--from:${from};--at:${at}"
+    data-do="coco" data-id="${feels}" aria-label="Coco on the budget bar">${cocoSvg(feels)}</button>`;
+}
+
 // Typing "chai 20 cash" is the fastest way to add something.
-const quickAdd = () => `<section>
+const quickAdd = () => `<section class="bare">
   <form class="quick" data-quick novalidate>
-    <label class="quick-line"><span class="sr">Add in one line</span>
+    <label class="quick-line"><span class="sr">Add in one line</span>${icon('bolt')}
       <input id="quick" value="${esc(view.line)}" placeholder="Type “chai 20 cash”" autocomplete="off" autocapitalize="none" enterkeyhint="done" maxlength="120"></label>
     <button class="button" type="submit">Add</button>
   </form>
@@ -111,7 +149,7 @@ export function quickPreview() {
   return `<div class="row">
     <span class="tile">${icon(c ? c.icon : 'dots')}</span>
     <span class="row-text"><b>${esc(note || c?.name || 'No note')}</b><small>${esc(c ? under : 'Tap Add to pick a category')}</small></span>
-    <span class="row-amount ${kind}">${kind === 'income' ? '+' : ''}${money(amount)}</span>
+    <span class="row-amount ${kind}">${kind === 'income' ? '+' : ''}${realMoney(amount)}</span>
   </div>`;
 }
 
@@ -152,11 +190,12 @@ function budgetHero(month, spent) {
       : `That is ${money(perDay)} a day until ${days} ${monthName(month).split(' ')[0]}.`;
   const gone = percent(day, days);
   return `
-    <p class="hero-label">${over ? 'Over budget by' : short ? 'You will go over by' : 'Left to spend'}</p>
+    ${amountLabel(over ? 'Over budget by' : short ? 'You will go over by' : 'Left to spend')}
     <p class="hero">${money(over ? spent - state.budget : Math.abs(left))}</p>
     <p class="hero-note">${note}</p>
-    ${aside && !short ? `<p class="hero-note">${money(aside)} is set aside for ${esc(billText)}.</p>` : ''}
-    <div class="track-wrap">
+    ${aside && !short ? `<p class="hero-note set-aside">${icon('tag')}<span>${money(aside)} is set aside for ${esc(billText)}.</span></p>` : ''}
+    <div class="track-wrap ${isCoco() ? 'with-coco' : ''}">
+      ${coco(percent(spent, state.budget) / 100)}
       <div class="track ${over ? 'over' : ''}" role="img"
         aria-label="${Math.round((spent / state.budget) * 100)}% of the budget spent, ${aside ? `${Math.round((aside / state.budget) * 100)}% set aside for bills, ` : ''}${Math.round(gone)}% of the month gone">
         ${aside && !over ? `<span class="aside" style="width:${percent(spent + aside, state.budget)}%"></span>` : ''}
@@ -165,7 +204,7 @@ function budgetHero(month, spent) {
       </div>
       <p class="tick-label" style="--at:${gone}%" aria-hidden="true"><span>Today</span></p>
     </div>
-    <p class="hero-foot"><span>${money(spent)} spent</span><button type="button" data-budget>of ${money(state.budget)}</button></p>`;
+    <p class="hero-foot"><span>${icon('wallet')}${money(spent)} spent</span><button type="button" data-budget>${icon('target')}of ${money(state.budget)}</button></p>`;
 }
 
 const limitRow = (c, spent) => {
@@ -199,7 +238,7 @@ export function history() {
       ${monthPicker()}
       <div class="filters">
         <label class="search">${icon('search')}<input type="search" id="search" placeholder="Search all months" aria-label="Search all months"
-          autocomplete="off" enterkeyhint="search" value="${esc(view.query)}"></label>
+          autocomplete="off" enterkeyhint="search" value="${esc(view.query)}" aria-keyshortcuts="/"><kbd>/</kbd></label>
         <select id="category-filter" aria-label="Category">
           <option value="">All categories</option>
           <optgroup label="Spent">${categoriesOf('expense').map(option).join('')}</optgroup>
@@ -219,7 +258,7 @@ export function historyList() {
 
   if (!entries.length) {
     const what = view.category ? ` in ${category(view.category)?.name}` : '';
-    return `<section class="empty"><p>${searching
+    return `<section class="empty">${searching ? '' : nap()}<p>${searching
       ? `Nothing matches “${esc(view.query.trim())}”${esc(what)}.`
       : `Nothing recorded${esc(what)} for ${monthName(view.month)}.`}</p></section>`;
   }
@@ -228,7 +267,7 @@ export function historyList() {
   for (const e of entries) days.set(e.date, [...(days.get(e.date) || []), e]);
   const totals = [spent && `${money(spent)} spent`, received && `${money(received)} received`].filter(Boolean).join(', ');
   return `
-    <p class="summary">${searching ? `${entries.length} found in all months: ` : ''}${totals}</p>
+    <p class="summary">${searching ? `${entries.length} found in all months: ` : ''}${totals}${peek('peek')}</p>
     ${[...days].map(([date, list]) => {
       const out = sum(list, 'expense');
       return `<section class="day" id="day-${date}">
@@ -251,7 +290,8 @@ export function insights() {
   return `
     <header class="band">
       ${monthPicker()}
-      <p class="hero-label">Spent</p>
+      ${sticker('chart')}
+      ${amountLabel('Spent')}
       <p class="hero">${money(spent)}</p>
       ${comparison(spent)}
       ${received ? `<p class="hero-note">${money(received)} received: ${net >= 0
@@ -269,7 +309,7 @@ export function insights() {
             <small>${shareOf(g.amount, spent)}</small>
           </button></li>`;
         }).join('')}</ul>
-      </section>` : `<section class="empty"><p>No spending recorded for ${monthName(view.month)}.</p></section>`}
+      </section>` : `<section class="empty">${nap()}<p>No spending recorded for ${monthName(view.month)}.</p></section>`}
     ${calendar(view.month, view.day)}
     ${sixMonths()}
     ${methods.length > 1 ? `<section>
@@ -333,7 +373,8 @@ export function budget() {
   return `
     <header class="band">
       ${backTop('Budget', '#/more')}
-      <p class="hero-label">Each month</p>
+      ${sticker('list')}
+      ${state.budget ? amountLabel('Each month') : '<p class="hero-label">Each month</p>'}
       <p class="hero">${state.budget ? money(state.budget) : 'Not set'}</p>
       ${limits ? `<p class="hero-note">Category limits add up to ${money(limits)}${state.budget && limits > state.budget
         ? `, which is ${money(limits - state.budget)} more than the budget` : ''}.</p>` : ''}
@@ -391,6 +432,7 @@ export function settings({ canInstall, installed, kept }) {
         <button type="button" class="button quiet" data-restore>Restore from a backup</button>
         <button type="button" class="button quiet" data-csv>Export for Excel or Sheets</button>
       </div>
+      <p class="hint">The file for Excel or Sheets has no password, so anyone who gets it can read it.</p>
       <input type="file" id="restore-file" accept=".json,application/json" hidden>
     </section>
     <section>
@@ -403,5 +445,6 @@ export function settings({ canInstall, installed, kept }) {
       <h2>Start again</h2>
       <p class="hint">Deletes everything you have recorded or set up on this phone.</p>
       <button type="button" class="button quiet warn" data-erase>Delete everything</button>
-    </section>`;
+    </section>
+    <section class="about">${sticker('tile')}<p class="hint">Kudukka (<span lang="ml">കുടുക്ക</span>) means piggy bank in Malayalam.</p></section>`;
 }

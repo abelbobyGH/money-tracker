@@ -1,13 +1,13 @@
 // The sheet for adding or changing one entry, or the entry a repeat adds.
 
 import {
-  state, categoriesOf, category, fallbackCategory, trip, newId, spentIn, groupTotals, entriesIn, METHODS, EVERY,
+  state, categoriesOf, category, fallbackCategory, trip, newId, takeOut, spentIn, groupTotals, entriesIn, METHODS, EVERY,
 } from './store.js';
 import {
-  money, symbol, parseAmount, tidyAmount, amountForEditing, today, dayLabel, dayInText, isRealDate, monthOf,
+  money, realMoney, symbol, parseAmount, tidyAmount, amountForEditing, today, dayLabel, dayInText, isRealDate, monthOf,
 } from './format.js';
 import { icon } from './icons.js';
-import { esc, openSheet, save, ask, toast } from './ui.js';
+import { esc, openSheet, save, saveWithUndo, toast } from './ui.js';
 import { openCategory } from './category.js';
 import { openSplit, nameList } from './split.js';
 import { openTrip } from './sheets.js';
@@ -75,9 +75,10 @@ function openSheetFor({ draft, existing = null, rule = null, every = '' }) {
       <div class="keypad">
         ${KEYS.map((k) => `<button type="button" data-key="${k}" ${k === 'erase' ? 'aria-label="Erase last digit"' : k === '.' ? 'aria-label="Decimal point"' : ''}>${k === 'erase' ? icon('erase') : k}</button>`).join('')}
       </div>
-      <button class="button wide" type="submit">${existing || rule ? 'Save changes' : 'Save'}</button>
-    </form>`, { label: title, className: 'entry' });
+      <button class="button wide" type="submit">${existing || rule ? 'Save changes' : 'Save'}<kbd>Enter</kbd></button>
+    </form>`, { label: title, className: 'entry', keep: true });
 
+  const key = newId(); // for the repeat, if this makes one
   const form = dialog.querySelector('form');
   const { amount, date, method, note } = form.elements;
   const error = dialog.querySelector('.error');
@@ -97,7 +98,7 @@ function openSheetFor({ draft, existing = null, rule = null, every = '' }) {
     if (!splitButton) return;
     splitButton.hidden = draft.kind === 'income';
     const result = sharing && resolveSplit(parseAmount(amount.value), sharing);
-    splitButton.textContent = !sharing ? 'Split' : result.error ? 'Check split' : `Yours: ${money(result.amount)}`;
+    splitButton.textContent = !sharing ? 'Split' : result.error ? 'Check split' : `Yours: ${realMoney(result.amount)}`;
     splitButton.classList.toggle('on', !!sharing);
   };
   const showDate = () => {
@@ -203,12 +204,14 @@ function openSheetFor({ draft, existing = null, rule = null, every = '' }) {
   });
 
   dialog.querySelector('[data-delete]')?.addEventListener('click', () => {
+    if (!dialog.open) return;
     if (rule) stopRepeat(rule, dialog);
     else deleteEntry(existing, dialog);
   });
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (!dialog.open) return; // a second tap while it closes
     const total = parseAmount(amount.value);
     const share = sharing && draft.kind === 'expense' ? resolveSplit(total, sharing) : null;
     const problem = !total ? 'Enter an amount first.'
@@ -226,7 +229,7 @@ function openSheetFor({ draft, existing = null, rule = null, every = '' }) {
     if (share) Object.assign(entry, share);
 
     const message = repeating || form.elements.every.value
-      ? saveRepeat(entry, form.elements.every.value, { rule, existing, keepEntry: !repeating })
+      ? saveRepeat(entry, form.elements.every.value, { rule, existing, key, keepEntry: !repeating })
       : saveEntry(entry, existing);
     if (message) {
       dialog.close();
@@ -245,7 +248,7 @@ export function saveEntry(entry, existing = null) {
   return save((s) => put(s, entry)) && savedMessage(entry, existing);
 }
 
-function saveRepeat(entry, every, { rule, existing, keepEntry }) {
+function saveRepeat(entry, every, { rule, existing, key, keepEntry }) {
   const { kind, amount, category: id, method, note, date } = entry;
   const later = date > today();
   const ok = save((s) => {
@@ -260,7 +263,7 @@ function saveRepeat(entry, every, { rule, existing, keepEntry }) {
     // This entry is the first one. A future one is left for the repeat to add on its day.
     const first = keepEntry && (!later || existing);
     if (first) put(s, entry);
-    s.repeats.push({ id: newId(), ...next, start: date, last: first ? date : null });
+    s.repeats.push({ id: key, ...next, start: date, last: first ? date : null });
   });
   if (!ok) return '';
   const added = addDue();
@@ -273,31 +276,19 @@ function saveRepeat(entry, every, { rule, existing, keepEntry }) {
     : `Saved. It repeats ${when}.`;
 }
 
-async function stopRepeat(rule, dialog) {
-  const sure = await ask({
-    title: `Stop repeating ${rule.note || category(rule.category).name}?`,
-    body: 'No more will be added. Entries already in your history stay.',
-    yes: 'Stop',
-    danger: true,
-  });
-  if (sure && save((s) => { s.repeats = s.repeats.filter((r) => r.id !== rule.id); })) {
-    dialog.close();
-    toast('It will not repeat any more');
-  }
+function stopRepeat(rule, dialog) {
+  const { out, back } = takeOut('repeats', rule.id);
+  if (saveWithUndo(out, back, `${rule.note || category(rule.category).name} will not repeat any more`)) dialog.close();
 }
 
 function deleteEntry(existing, dialog) {
   dialog.close();
-  if (!save((s) => { s.entries = s.entries.filter((e) => e.id !== existing.id); })) return;
-  toast(`${money(existing.amount)} deleted`, {
-    label: 'Undo',
-    run: () => save((s) => {
-      const entry = { ...existing };
-      if (!category(entry.category)) entry.category = fallbackCategory(entry.kind);
-      if (entry.trip && !trip(entry.trip)) delete entry.trip;
-      s.entries.push(entry);
-    }),
-  });
+  saveWithUndo((s) => { s.entries = s.entries.filter((e) => e.id !== existing.id); }, (s) => {
+    const entry = { ...existing };
+    if (!category(entry.category)) entry.category = fallbackCategory(entry.kind);
+    if (entry.trip && !trip(entry.trip)) delete entry.trip;
+    s.entries.push(entry);
+  }, `${money(existing.amount)} deleted`);
 }
 
 // After spending, mention a limit only when this entry's month is over it.

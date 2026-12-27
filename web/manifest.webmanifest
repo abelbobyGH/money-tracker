@@ -1,20 +1,20 @@
 {
-  "name": "Money Tracker",
-  "short_name": "Money",
+  "name": "Kudukka",
+  "short_name": "Kudukka",
   "description": "Track what you spend and receive. Your records stay on your phone.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0E3D3A",
-  "theme_color": "#0E3D3A",
+  "background_color": "#02352F",
+  "theme_color": "#02352F",
   "categories": ["finance"],
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/kudukka-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/kudukka-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/kudukka-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Add an entry", "short_name": "Add", "url": "./#/add", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Add an entry", "short_name": "Add", "url": "./#/add", "icons": [{ "src": "icons/kudukka-192.png", "sizes": "192x192" }] }
   ]
 }

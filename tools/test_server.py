@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
-        if self.path.split('?')[0].endswith('/sw.js'):
+        if self.path.endswith('/sw.js'):  # the checks read it as sw.js?text
             self.send_error(404); return
         super().do_GET()
     def end_headers(self):
