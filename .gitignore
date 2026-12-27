@@ -1,0 +1,6 @@
+# Real records: backups, exports and bank statements must never be uploaded.
+*.csv
+money-tracker-*.json
+my-year-*.png
+
+__pycache__/
