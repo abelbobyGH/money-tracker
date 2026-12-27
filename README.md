@@ -29,7 +29,7 @@ Installing needs an https address. GitHub Pages can serve a `gh-pages` branch ho
     git push
     git subtree push --prefix web origin gh-pages
 
-After changing any file, raise the number in `CACHE` in `web/sw.js`, or phones keep the old version. The files in `web/reader/` have their own number, `READER`.
+After changing any file, raise the number in `CACHE` in `web/sw.js`, or phones keep the old version. Pictures, icons and the font have their own number, `PICTURES`, so an update does not download them again: raise it only when one of them changes. The files in `web/reader/` have `READER`.
 
 ## Where things are
 

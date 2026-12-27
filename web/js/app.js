@@ -264,6 +264,13 @@ const actions = {
   export: exportCsv,
   menu: () => openMenu(act),
   keys: openKeys,
+  'more-found': () => {
+    const list = document.getElementById('history-list');
+    const before = list.querySelectorAll('.row').length;
+    view.shown += screens.PAGE;
+    list.innerHTML = screens.historyList();
+    list.querySelectorAll('.row')[before]?.focus({ preventScroll: true });
+  },
   'share-app': () => share({
     title: 'Kudukka',
     text: 'Kudukka is a free money tracker that works without internet and keeps your records on your own phone.',
@@ -388,6 +395,7 @@ main.addEventListener('input', (e) => {
   billInput(e);
   if (e.target.id === 'search') {
     view.query = e.target.value;
+    view.shown = 0;
     document.getElementById('history-list').innerHTML = screens.historyList();
   }
   if (e.target.id === 'quick') {
@@ -399,6 +407,7 @@ main.addEventListener('change', (e) => {
   billChange(e);
   if (e.target.id === 'category-filter') {
     view.category = e.target.value;
+    view.shown = 0;
     document.getElementById('history-list').innerHTML = screens.historyList();
   }
   if (e.target.id === 'month-jump' && e.target.value) {

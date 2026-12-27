@@ -51,10 +51,21 @@ const DEEDS = () => [
 ];
 const FIRST = 3;
 
-const plain = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); // so José is found by typing jose
+// The same names and notes come up over and over, so what was worked out for one is kept.
+function remember(work) {
+  const kept = new Map();
+  return (text) => {
+    if (!kept.has(text)) {
+      if (kept.size > 5000) kept.clear();
+      kept.set(text, work(text));
+    }
+    return kept.get(text);
+  };
+}
+const plain = remember((text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')); // so José is found by typing jose
 const wordsOf = (text) => plain(text).split(/[\s,:/-]+/).filter(Boolean);
 const FILLER = new Set(['a', 'an', 'and', 'for', 'in', 'my', 'of', 'or', 'the', 'to']);
-const saying = (text) => wordsOf(text).filter((w) => !FILLER.has(w));
+const saying = remember((text) => wordsOf(text).filter((w) => !FILLER.has(w)));
 
 // The items that have every word typed at the start of one of theirs. The closest names come first.
 export function pickFrom(items, query) {
@@ -68,7 +79,7 @@ export function pickFrom(items, query) {
   return items.map((item) => [rank(item), item]).filter(([n]) => n < 3).sort(([a], [b]) => a - b).map(([, item]) => item);
 }
 
-function found(query) {
+function found(query, entriesToSearch) {
   const pages = PAGES.map(([to, picture, name, more]) => ({ to, picture, name, more, key: TAB_KEYS.includes(to) ? String(TAB_KEYS.indexOf(to) + 1) : '' }));
   const deeds = DEEDS().map(([run, picture, name, more, key = '', id]) => ({ run, id, picture, name, more, key }));
   if (!query.trim()) return [...deeds.slice(0, FIRST), ...pages];
@@ -76,12 +87,8 @@ function found(query) {
     ...state.people.map((p) => ({ to: `person/${p.id}`, picture: 'people', name: p.name, under: 'Friend' })),
     ...state.trips.map((t) => ({ to: `trip/${t.id}`, picture: 'plane', name: t.name, under: 'Trip or event' })),
   ];
-  const entries = latest(Infinity).map((e) => {
-    const c = category(e.category);
-    return { run: 'entry', id: e.id, picture: c.icon, name: e.note || c.name, more: `${c.name} ${e.amount / 100}`, entry: e };
-  });
   return [...pickFrom([...own, ...deeds, ...pages], query).slice(0, 12),
-    ...pickFrom(entries, query).slice(0, 6).map((x) => ({ ...x, under: dayLabel(x.entry.date), side: `${x.entry.kind === 'income' ? '+' : ''}${money(x.entry.amount)}` }))];
+    ...pickFrom(entriesToSearch(), query).slice(0, 6).map((x) => ({ ...x, under: dayLabel(x.entry.date), side: `${x.entry.kind === 'income' ? '+' : ''}${money(x.entry.amount)}` }))];
 }
 
 // `act` does one of the things app.js knows by name.
@@ -97,6 +104,11 @@ export function openMenu(act, { quick = false } = {}) {
   const input = dialog.querySelector('input');
   const list = dialog.querySelector('ul');
   let items = [];
+  let entries = null; // made once, when something is first typed
+  const allEntries = () => (entries ??= latest(Infinity).map((e) => {
+    const c = category(e.category);
+    return { run: 'entry', id: e.id, picture: c.icon, name: e.note || c.name, more: `${c.name} ${e.amount / 100}`, entry: e };
+  }));
   let on = 0;
 
   const mark = (n, { scroll = true } = {}) => {
@@ -109,7 +121,7 @@ export function openMenu(act, { quick = false } = {}) {
     if (scroll) row?.scrollIntoView({ block: 'nearest' });
   };
   const show = () => {
-    items = found(input.value);
+    items = found(input.value, allEntries);
     list.innerHTML = items.map((x, n) => `<li role="option" id="menu-${n}" data-n="${n}" aria-selected="false" class="row">
       <span class="tile">${icon(x.picture)}</span>
       <span class="row-text"><b>${esc(x.name)}</b>${x.under ? `<small>${esc(x.under)}</small>` : ''}</span>

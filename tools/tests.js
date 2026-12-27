@@ -300,7 +300,31 @@ eq('deleting everything leaves no spare copy', [localStorage.getItem(DAMAGED), O
   await follow('app.js');
   eq('no fixed color for the strip under the app on Android', 'theme_color' in JSON.parse(await textOf('manifest.webmanifest')), false);
   eq('no script is missing from the offline copy', [...used].filter((x) => !kept.includes(x)), []);
+  // Pictures, icons and the font stay on the phone from one version to the next. If this fails, one
+  // of them changed: raise the number in PICTURES in sw.js, and put the new number and mark here.
+  const worker = await textOf('sw.js?text');
+  const pictures = [...worker.match(/PICTURE_FILES = \[(.*?)\];/s)[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
+  const hex = async (bytes) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const marks = await Promise.all(pictures.map(async (file) => file + await hex(await (await fetch(`../web/${file}`)).arrayBuffer())));
+  eq('changed pictures reach phones', [worker.match(/money-tracker-pictures-(\d+)/)[1], (await hex(new TextEncoder().encode(marks.join('')))).slice(0, 16)], ['1', 'ea5cf78016d66976']);
   eq('no script is fetched late, or for nothing', [[...used].filter((x) => x !== 'app.js' && !early.includes(x)), early.filter((x) => !used.has(x))], [[], []]);
+}
+
+// ---- long searches ----
+reset();
+{
+  const { view, historyList, PAGE } = await import(`${at}screens.js`);
+  s.commit((x) => {
+    for (let i = 0; i < 500; i++) x.entries.push({ id: `long${i}`, kind: 'expense', amount: 100, category: 'food', method: 'Cash', note: 'Chai', date: f.shiftDay('2026-01-01', Math.floor(i / 7)), created: i });
+  });
+  const rows = (html) => [...html.matchAll(/data-entry="(\w+)"/g)].map((x) => x[1]);
+  Object.assign(view, { query: 'chai', category: '', shown: 0 });
+  const first = historyList();
+  eq('a long search starts with one page of whole days', [rows(first).length >= PAGE && rows(first).length < PAGE + 7, first.includes('500 found') && first.includes('Show more')], [true, true]);
+  view.shown = 1000;
+  const all = historyList();
+  eq('and can show every match once', [new Set(rows(all)).size, rows(all).length, all.includes('Show more')], [500, 500, false]);
+  Object.assign(view, { query: '', shown: 0 });
 }
 
 // ---- splitting a bill by what each person had ----

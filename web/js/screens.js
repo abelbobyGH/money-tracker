@@ -15,7 +15,7 @@ import { parseLine } from './parse.js';
 import { isCoco, cocoSvg, sticker, nap, lettering } from './coco.js';
 
 // What the person is looking at. Not saved.
-export const view = { month: monthOf(today()), query: '', category: '', day: '', line: '', year: '', yearAmounts: false, statement: null, cocoAt: null, find: false };
+export const view = { month: monthOf(today()), query: '', category: '', day: '', line: '', year: '', yearAmounts: false, statement: null, cocoAt: null, find: false, shown: 0 };
 
 const now = () => monthOf(today());
 export const percent = (part, all) => Math.min(100, Math.max(0, (part / all) * 100));
@@ -249,6 +249,10 @@ export function history() {
     <div id="history-list">${historyList()}</div>`;
 }
 
+// A search can match thousands of entries. Drawing them all would freeze the phone, so they come
+// a page at a time, in whole days. `view.shown` is how many more were asked for.
+export const PAGE = 60;
+
 export function historyList() {
   const searching = view.query.trim() !== '';
   const entries = (searching ? search(view.query) : entriesIn(view.month))
@@ -264,7 +268,15 @@ export function historyList() {
   }
 
   const days = new Map();
-  for (const e of entries) days.set(e.date, [...(days.get(e.date) || []), e]);
+  let drawn = 0;
+  for (const e of entries) {
+    if (!days.has(e.date)) {
+      if (searching && drawn >= PAGE + view.shown) break;
+      days.set(e.date, []);
+    }
+    days.get(e.date).push(e);
+    drawn += 1;
+  }
   const totals = [spent && `${money(spent)} spent`, received && `${money(received)} received`].filter(Boolean).join(', ');
   return `
     <p class="summary">${searching ? `${entries.length} found in all months: ` : ''}${totals}${peek('peek')}</p>
@@ -274,7 +286,9 @@ export function historyList() {
         <div class="section-head"><h2>${dayLabel(date, { long: true })}</h2>${out && list.length > 1 ? `<span>${money(out)} spent</span>` : ''}</div>
         <ul class="rows">${list.map((e) => entryRow(e)).join('')}</ul>
       </section>`;
-    }).join('')}`;
+    }).join('')}
+    ${drawn < entries.length ? `<section class="bare"><button type="button" class="button quiet wide" data-do="more-found">Show more</button>
+      <p class="summary">${drawn} of ${entries.length} shown</p></section>` : ''}`;
 }
 
 // ---- Insights ----
