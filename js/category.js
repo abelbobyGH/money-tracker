@@ -1,9 +1,9 @@
 // Sheets for a category (name, icon, monthly limit) and for the monthly budget.
 
-import { state, category, fallbackCategory, isFallback, newId } from './store.js';
+import { state, category, fallbackCategory, isFallback, newId, takeOut } from './store.js';
 import { parseAmount } from './format.js';
 import { icon, CATEGORY_ICONS } from './icons.js';
-import { esc, openSheet, save, ask, toast } from './ui.js';
+import { esc, openSheet, save, saveWithUndo } from './ui.js';
 import { amountField, tidyWhileTyping, openForm } from './fields.js';
 
 export function openCategory(id, kind, done = () => {}) {
@@ -28,13 +28,15 @@ export function openCategory(id, kind, done = () => {}) {
           : '<button type="button" class="button quiet" data-close>Cancel</button>'}
         <button class="button" type="submit">Save</button>
       </div>
-    </form>`, { label: title });
+    </form>`, { label: title, keep: true });
 
+  const key = id || newId();
   const form = dialog.querySelector('form');
   if (form.elements.limit) tidyWhileTyping(form.elements.limit);
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (!dialog.open) return; // a second tap while it closes
     const name = form.elements.name.value.trim();
     const taken = state.categories.some((c) => c.kind === type && c.id !== id && c.name.toLowerCase() === name.toLowerCase());
     if (!name || taken) {
@@ -43,7 +45,7 @@ export function openCategory(id, kind, done = () => {}) {
       return;
     }
     const next = {
-      id: id || newId(),
+      id: key,
       kind: type,
       name,
       icon: form.elements.icon.value,
@@ -61,25 +63,16 @@ export function openCategory(id, kind, done = () => {}) {
     }
   });
 
-  dialog.querySelector('[data-delete]')?.addEventListener('click', async () => {
-    const used = state.entries.filter((e) => e.category === id).length;
-    const sure = await ask({
-      title: `Delete ${existing.name}?`,
-      body: used
-        ? `Its ${used} ${used === 1 ? 'entry moves' : 'entries move'} to Other. No entry is lost.`
-        : 'No entries use it.',
-      yes: 'Delete category',
-      danger: true,
-    });
-    if (!sure) return;
-    const ok = save((s) => {
-      s.categories = s.categories.filter((c) => c.id !== id);
-      for (const x of [...s.entries, ...s.repeats]) if (x.category === id) x.category = fallbackCategory(type);
-    });
-    if (ok) {
-      dialog.close();
-      toast(`${existing.name} deleted`);
-    }
+  dialog.querySelector('[data-delete]')?.addEventListener('click', () => {
+    if (!dialog.open) return;
+    const { out, back } = takeOut('categories', id);
+    const other = fallbackCategory(type);
+    const uses = (s) => [...s.entries, ...s.repeats];
+    const moved = new Set(uses(state).filter((x) => x.category === id).map((x) => x.id));
+    const move = (from, to) => (s) => { for (const x of uses(s)) if (moved.has(x.id) && x.category === from) x.category = to; };
+    const ok = saveWithUndo((s) => { out(s); move(id, other)(s); }, (s) => { back(s); move(other, id)(s); },
+      moved.size ? `${existing.name} deleted. What was in it is under Other.` : `${existing.name} deleted`);
+    if (ok) dialog.close();
   });
 }
 

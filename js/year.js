@@ -48,9 +48,8 @@ export function yearFacts(year) {
   return { year, total, received: sum(all, 'income'), count: all.length, months, facts };
 }
 
-const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif';
-
-export function drawYear(canvas, { year, total, count, months, facts }, withAmounts) {
+export function drawYear(canvas, { year, total, count, months, facts }, withAmounts, coco) {
+  const FONT = getComputedStyle(document.body).fontFamily;
   const [W, H, M] = [1080, 1350, 90];
   Object.assign(canvas, { width: W, height: H });
   const c = canvas.getContext('2d');
@@ -60,21 +59,26 @@ export function drawYear(canvas, { year, total, count, months, facts }, withAmou
     Object.assign(c, { fillStyle: color, textAlign: align });
     c.fillText(text, x, y, max);
   };
-  c.fillStyle = '#0e3d3a';
+  // The picture wears the theme in use.
+  const css = getComputedStyle(document.documentElement);
+  const [band, soft, mark] = ['--band', '--on-band-soft', '--mark'].map((name) => css.getPropertyValue(name).trim());
+  const beside = coco ? W - 2 * M - 270 : W - 2 * M;
+  c.fillStyle = band;
   c.fillRect(0, 0, W, H);
-  write(`My ${year} in spending`, M, 160, { size: 68, weight: 700 });
-  write(withAmounts ? `${money(total)} spent, ${count} entries` : `${count} entries`, M, 222, { size: 36, color: '#b9d0cc' });
+  write(`My ${year} in spending`, M, 160, { size: 68, weight: 700, max: beside });
+  if (coco) c.drawImage(coco, W - M - 252, 44, 262, 262 * coco.naturalHeight / coco.naturalWidth);
+  write(withAmounts ? `${money(total)} spent, ${count} entries` : `${count} entries`, M, 222, { size: 36, color: soft, max: beside });
 
   const shown = facts.slice(0, 6);
   const step = 128;
   shown.forEach((f, i) => {
     const y = 330 + i * step;
-    write(f.label, M, y, { size: 32, color: '#b9d0cc' });
+    write(f.label, M, y, { size: 32, color: soft });
     const side = [f.detail, withAmounts ? f.amount : ''].filter(Boolean).join(', ');
     c.font = `400 34px ${FONT}`;
     const room = side ? Math.min(c.measureText(side).width, 420) + 40 : 0;
     write(f.value, M, y + 54, { size: 50, weight: 650, max: W - 2 * M - room });
-    if (side) write(side, W - M, y + 52, { size: 34, align: 'right', color: '#f5b52e', max: 420 });
+    if (side) write(side, W - M, y + 52, { size: 34, align: 'right', color: mark, max: 420 });
   });
 
   // Twelve months at the foot, tallest in yellow. Heights only, so no amounts show.
@@ -82,10 +86,12 @@ export function drawYear(canvas, { year, total, count, months, facts }, withAmou
   const slot = (W - 2 * M) / 12;
   months.forEach(({ m, spent }, i) => {
     const height = Math.max(4, (spent / most) * 130);
-    c.fillStyle = spent === most ? '#f5b52e' : '#5f8f8a';
+    c.fillStyle = spent === most ? mark : soft;
+    c.globalAlpha = spent === most ? 1 : 0.45;
     c.beginPath();
     c.roundRect(M + i * slot + (slot - 40) / 2, H - 120 - height, 40, height, [6, 6, 0, 0]);
     c.fill();
-    write(monthShort(m)[0], M + i * slot + slot / 2, H - 76, { size: 28, align: 'center', color: '#b9d0cc' });
+    c.globalAlpha = 1;
+    write(monthShort(m)[0], M + i * slot + slot / 2, H - 76, { size: 28, align: 'center', color: soft });
   });
 }

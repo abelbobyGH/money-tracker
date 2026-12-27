@@ -1,7 +1,7 @@
 // Moves between screens and connects taps to actions.
 
-import { state, category, newId, reload, isOurKey, backupText, readBackup, replaceAll, eraseAll, csvText } from './store.js';
-import { setCurrency, money, today, monthOf, shiftMonth, dayInText } from './format.js';
+import { state, category, newId, reload, isOurKey, readBackup, replaceAll, eraseAll, csvText, lockOf } from './store.js';
+import { setCurrency, setHidden, money, today, monthOf, shiftMonth, dayInText } from './format.js';
 import { icon } from './icons.js';
 import { save, ask, toast, changed } from './ui.js';
 import { addEntry, changeEntry, changeRepeat, addRepeat, saveEntry } from './entry.js';
@@ -13,6 +13,10 @@ import { addDue } from './repeat.js';
 import { parseLine } from './parse.js';
 import { readStatement, addRows } from './statement.js';
 import { yearFacts, drawYear } from './year.js';
+import { isCoco } from './coco.js';
+import { openMenu, openKeys, startKeys, keysHint } from './menu.js';
+import { startPages, goBack } from './pages.js';
+import { billScreen, billDrawn, billActions, billInput, billChange, addBillPerson } from './bill-screen.js';
 
 const { view } = screens;
 const main = document.getElementById('app');
@@ -28,14 +32,18 @@ const ROUTES = {
   repeats: ['Repeating entries', 'more', () => extra.repeats()],
   friends: ['Friends', 'more', () => extra.friends()],
   person: ['Friends', 'more', (id) => extra.personScreen(id)],
+  bill: ['Split a bill', 'more', () => billScreen()],
   goals: ['Savings goals', 'more', () => extra.goals()],
   trips: ['Trips and events', 'more', () => extra.trips()],
   trip: ['Trips and events', 'more', (id) => extra.tripScreen(id)],
   balances: ['Cash and bank', 'more', () => extra.balances()],
   import: ['Import a bank statement', 'more', () => extra.importScreen()],
   year: ['Year in review', 'more', () => extra.yearScreen()],
+  theme: ['Theme', 'more', () => extra.themeScreen()],
   settings: ['Settings', 'more', () => screens.settings({ canInstall: !!installPrompt, installed: installed(), kept })],
 };
+// Screens that open from another screen behind More, not from More itself.
+const DEEPER = ['person', 'trip', 'bill'];
 const TABS = [['', 'home', 'Home'], ['history', 'list', 'History'], null, ['insights', 'chart', 'Insights'], ['more', 'more', 'More']];
 
 let installPrompt = null;
@@ -43,40 +51,57 @@ let kept = null; // whether the browser agreed to keep the records, or null if i
 let shownDay = today();
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
-const route = () => {
-  const [name, id = ''] = location.hash.replace(/^#\/?/, '').split('/');
+const route = (hash = location.hash) => {
+  const [name, id = ''] = hash.replace(/^#?\/?/, '').split('/');
   return Object.hasOwn(ROUTES, name) ? { name, id } : { name: '', id: '' };
 };
+const depthOf = (hash) => {
+  const { name } = route(hash);
+  return TABS.some((tab) => tab?.[0] === name) ? 0 : DEEPER.includes(name) ? 2 : 1;
+};
 
-nav.innerHTML = TABS.map((tab) => (tab
-  ? `<a href="#/${tab[0]}" data-tab="${tab[0]}">${icon(tab[1])}<span>${tab[2]}</span></a>`
-  : `<button type="button" class="add" data-add aria-label="Add an entry">${icon('plus')}</button>`)).join('');
+nav.innerHTML = TABS.map((tab, n) => {
+  const key = n < 2 ? n + 1 : n;
+  return tab
+    ? `<a href="#/${tab[0]}" data-tab="${tab[0]}" title="${tab[2]} (${key})" aria-keyshortcuts="${key}">${icon(tab[1])}<span>${tab[2]}</span></a>`
+    : `<button type="button" class="add" data-add aria-label="Add an entry" title="Add an entry (N)" aria-keyshortcuts="N">${icon('plus')}</button>`;
+}).join('');
+nav.insertAdjacentHTML('afterend', keysHint());
 
 function render() {
   const { name, id } = route();
   const [title, tab, draw] = ROUTES[name];
   setCurrency(state.currency);
+  setHidden(state.hide);
+  window.setLook(state);
   if (!state.categories.some((c) => c.id === view.category)) view.category = '';
   main.innerHTML = draw(id);
-  document.title = title ? `${title} · Money Tracker` : 'Money Tracker';
+  main.removeAttribute('aria-busy');
+  // Hidden amounts keep the usual size, so the page does not jump when the eye is tapped.
+  if (!state.hide) for (const el of main.querySelectorAll('.hero')) el.style.setProperty('--n', el.textContent.length);
+  document.title = title ? `${title} · Kudukka` : 'Kudukka';
   if (name === 'year') drawPicture();
+  if (name === 'bill') billDrawn();
   for (const link of nav.querySelectorAll('a')) {
     if (link.dataset.tab === tab) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
 }
 
-function go() {
+// Draws the screen in the address bar and scrolls it to a place.
+function go(place) {
   // The home-screen shortcut opens #/add: show home with the sheet over it.
   const adding = location.hash === '#/add';
-  if (adding) window.history.replaceState(null, '', '#/');
+  if (adding) window.history.replaceState(window.history.state, '', '#/');
   render();
-  window.scrollTo(0, 0);
+  window.scrollTo(0, place);
   main.querySelector('h1')?.focus({ preventScroll: true });
   if (view.scrollTo) {
     document.getElementById(view.scrollTo)?.scrollIntoView({ block: 'start' });
     view.scrollTo = '';
   }
+  if (view.find) document.getElementById('search')?.focus();
+  view.find = false;
   if (adding) addEntry();
 }
 
@@ -91,6 +116,9 @@ function setMonth(month) {
 async function hand(content, name, type) {
   const file = new File([content], name, { type });
   if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
+    // Phones open the share menu only right after a tap, and locking a file can outlast one.
+    if (navigator.userActivation?.isActive === false
+      && !await ask({ title: 'Your file is ready', body: 'Choose where to keep it.', yes: 'Choose' })) return false;
     try {
       await navigator.share({ files: [file] });
       return true;
@@ -107,9 +135,12 @@ async function hand(content, name, type) {
 }
 
 async function backup() {
-  if (await hand(backupText(), `money-tracker-${today()}.json`, 'application/json')) {
+  const made = await sheets.openBackup();
+  if (!made) return;
+  if (await hand(made.text, `kudukka-${today()}${made.locked ? '-locked' : ''}.json`, 'application/json')) {
     save((s) => { s.lastBackup = today(); });
-    toast('Backup made. Keep the file somewhere other than this phone.');
+    toast(made.locked ? 'Locked backup made. Keep it somewhere other than this phone, and remember the password.'
+      : 'Backup made. Keep the file somewhere other than this phone.');
   }
 }
 
@@ -119,7 +150,11 @@ async function restore(input) {
   if (!file) return;
   let found;
   try {
-    found = readBackup(await file.text());
+    let text = await file.text();
+    const locked = lockOf(text);
+    if (locked) text = await sheets.openLocked(locked);
+    if (text === null) return;
+    found = readBackup(text);
   } catch (error) {
     toast(error.message);
     return;
@@ -133,10 +168,12 @@ async function restore(input) {
     danger: state.entries.length > 0,
   });
   if (!sure) return;
+  const before = state;
   const ok = replaceAll({ ...found.state, lastBackup: found.saved });
   addDue();
   changed();
-  toast(ok ? `${count(found.state.entries.length)} restored` : 'Not restored. This browser is full or is blocking storage.');
+  if (ok) toast(`${count(found.state.entries.length)} restored`, { label: 'Undo', run: () => { replaceAll(before); changed(); } });
+  else toast('Not restored. This browser is full or is blocking storage.');
 }
 
 async function openStatement(input) {
@@ -154,15 +191,31 @@ async function openStatement(input) {
   }
 }
 
+function exportCsv() {
+  if (!state.entries.length) toast('There is nothing to export yet.');
+  else hand(csvText(), `kudukka-${today()}.csv`, 'text/csv');
+}
+
+let pictureCoco = null; // the sticker in the year picture, once it has loaded
+
 function drawPicture() {
   const canvas = document.getElementById('year-picture');
   const facts = canvas && yearFacts(view.year || today().slice(0, 4));
-  if (facts) drawYear(canvas, facts, !!view.yearAmounts);
+  if (!facts) return;
+  drawYear(canvas, facts, view.yearAmounts && !state.hide, isCoco() ? pictureCoco : null);
+  if (!isCoco() || pictureCoco) return;
+  const image = new Image();
+  image.onload = () => {
+    pictureCoco = image;
+    drawPicture();
+  };
+  image.src = 'art/rich.webp';
 }
 
 // ---- one-line add ----
 
 main.addEventListener('submit', (e) => {
+  if (e.target.matches('[data-bill-person]')) { e.preventDefault(); addBillPerson(e.target); return; }
   if (!e.target.matches('[data-quick]')) return;
   e.preventDefault();
   if (!view.line.trim()) {
@@ -199,7 +252,19 @@ main.addEventListener('submit', (e) => {
 
 // ---- taps ----
 
+const act = (name, id, el) => actions[name](id, el);
+
 const actions = {
+  ...billActions,
+  add: () => addEntry(),
+  entry: changeEntry,
+  budget: () => openBudget(),
+  backup,
+  export: exportCsv,
+  menu: () => openMenu(act),
+  keys: openKeys,
+  theme: (id) => save((s) => { s.theme = id; }),
+  mode: (id) => save((s) => { s.mode = id; }),
   day: (date) => { view.day = view.day === date ? '' : date; render(); main.querySelector(`[data-id="${date}"]`)?.focus({ preventScroll: true }); },
   'see-day': (date) => {
     Object.assign(view, { month: monthOf(date), category: '', query: '', scrollTo: `day-${date}` });
@@ -211,7 +276,7 @@ const actions = {
   'edit-person': (id) => sheets.openPerson(id),
   'paid-in': (id) => sheets.openSettle(id, 'in'),
   'paid-out': (id) => sheets.openSettle(id, 'out'),
-  settlement: sheets.deleteSettlement,
+  settlement: sheets.changeSettlement,
   qr: sheets.openQr,
   remind: sheets.remind,
   'new-goal': () => sheets.openGoal(null),
@@ -224,7 +289,7 @@ const actions = {
   'stop-trip': () => save((s) => { s.activeTrip = null; }),
   count: sheets.openCount,
   transfer: sheets.openTransfer,
-  'delete-transfer': sheets.deleteTransfer,
+  'change-transfer': sheets.changeTransfer,
   'pick-statement': () => document.getElementById('statement-file').click(),
   'add-rows': () => {
     const rows = view.statement.found.filter((r) => r.chosen);
@@ -243,6 +308,21 @@ const actions = {
     }
   },
   year: (by) => { view.year = String(Number(view.year || today().slice(0, 4)) + Number(by)); render(); },
+  peek: () => {
+    if (!save((s) => { s.hide = !s.hide; })) return;
+    main.querySelector('[data-do="peek"]')?.focus({ preventScroll: true });
+    if (state.hide) toast('Amounts are hidden. Tap the eye to show them.');
+  },
+  coco: (mood, el) => {
+    el.classList.remove('petted');
+    void el.offsetWidth; // so a second tap starts the wag again
+    el.classList.add('petted');
+    toast({
+      asleep: 'Coco is asleep. Add an entry to wake Coco up.',
+      worried: 'Coco is worried. This month is going over budget.',
+      happy: state.budget ? 'Woof! You are within your budget.' : 'Woof! Set a budget and Coco will walk along it.',
+    }[mood]);
+  },
   'share-year': () => {
     const canvas = document.getElementById('year-picture');
     canvas.toBlob((blob) => hand(blob, `my-year-${view.year || today().slice(0, 4)}.png`, 'image/png'), 'image/png');
@@ -253,7 +333,8 @@ document.addEventListener('click', async (e) => {
   const el = e.target.closest('button, a');
   if (!el || el.closest('dialog')) return;
   const d = el.dataset;
-  if (d.do) actions[d.do](d.id, el);
+  if (el.matches('.back') && goBack()) e.preventDefault();
+  else if (d.do) act(d.do, d.id, el);
   else if ('add' in d) addEntry();
   else if (d.entry) changeEntry(d.entry);
   else if ('budget' in d) openBudget();
@@ -265,10 +346,8 @@ document.addEventListener('click', async (e) => {
     Object.assign(view, { category: d.showCategory, query: '' });
     location.hash = '#/history';
   } else if ('backup' in d) backup();
-  else if ('csv' in d) {
-    if (!state.entries.length) toast('There is nothing to export yet.');
-    else hand(csvText(), `money-tracker-${today()}.csv`, 'text/csv');
-  } else if ('restore' in d) document.getElementById('restore-file').click();
+  else if ('csv' in d) exportCsv();
+  else if ('restore' in d) document.getElementById('restore-file').click();
   else if ('install' in d) {
     installPrompt.prompt();
     await installPrompt.userChoice;
@@ -284,6 +363,7 @@ document.addEventListener('click', async (e) => {
     });
     if (!sure) return;
     const ok = eraseAll();
+    if (ok) Object.assign(view, { line: '', query: '', category: '', day: '', statement: null });
     changed();
     toast(ok ? 'Everything deleted' : 'Not deleted. This browser is blocking storage.');
   }
@@ -298,6 +378,7 @@ document.addEventListener('click', (e) => {
 });
 
 main.addEventListener('input', (e) => {
+  billInput(e);
   if (e.target.id === 'search') {
     view.query = e.target.value;
     document.getElementById('history-list').innerHTML = screens.historyList();
@@ -308,9 +389,19 @@ main.addEventListener('input', (e) => {
   }
 });
 main.addEventListener('change', (e) => {
+  billChange(e);
   if (e.target.id === 'category-filter') {
     view.category = e.target.value;
     document.getElementById('history-list').innerHTML = screens.historyList();
+  }
+  if (e.target.id === 'month-jump' && e.target.value) {
+    view.month = e.target.value;
+    location.hash = '#/insights';
+  }
+  const { name: field, value } = e.target;
+  if (field === 'theme' || field === 'mode') {
+    save((s) => { s[field] = value; });
+    main.querySelector(`[name="${field}"]:checked`).focus({ preventScroll: true });
   }
   if (e.target.id === 'currency') save((s) => { s.currency = e.target.value; });
   if (e.target.id === 'restore-file') restore(e.target);
@@ -332,7 +423,6 @@ main.addEventListener('change', (e) => {
 
 document.addEventListener('data-changed', render);
 document.addEventListener('data-changed', () => protect(), { once: true });
-window.addEventListener('hashchange', go);
 window.addEventListener('storage', (e) => {
   if (isOurKey(e.key)) { reload(); render(); }
 });
@@ -372,8 +462,43 @@ function bringUpToDate() {
   toast(names.length > 2 ? `${added.length} repeating entries added` : `${names.join(' and ')} added`);
 }
 
-bringUpToDate();
-go();
-protect({ ask: installed() && state.entries.length > 0 });
+// ---- keys ----
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+startKeys(act, {
+  month: (by) => {
+    const { name } = route();
+    if (name === 'history' || name === 'insights') setMonth(shiftMonth(view.month, by));
+  },
+  find: () => {
+    if (route().name === 'history') document.getElementById('search').focus();
+    else {
+      view.find = true;
+      location.hash = '#/history';
+    }
+  },
+});
+
+// ---- updates ----
+
+// The app opens from the copy on the phone, and a newer one is fetched behind it. Phones keep
+// apps open for days, so look again when it comes back, and say when a new one is ready.
+if ('serviceWorker' in navigator) {
+  const workers = navigator.serviceWorker;
+  let updating = !!workers.controller; // the first install is not an update
+  let looked = Date.now();
+  workers.addEventListener('controllerchange', () => {
+    if (updating) toast('A new version of Kudukka is ready.', { label: 'Use it', run: () => location.reload() });
+    updating = true;
+  });
+  workers.register('sw.js').then((app) => {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || Date.now() - looked < 36e5) return;
+      looked = Date.now();
+      app.update().catch(() => {}); // no internet: try again next time
+    });
+  }).catch(() => {}); // the app still works, but only with internet
+}
+
+bringUpToDate();
+startPages({ draw: go, depthOf });
+protect({ ask: installed() && state.entries.length > 0 });

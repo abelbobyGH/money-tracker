@@ -14,6 +14,7 @@ export const CURRENCIES = [
 let currency;
 let whole;
 let exact;
+let hidden = false;
 
 export function setCurrency(code) {
   if (code === currency) return;
@@ -24,13 +25,20 @@ export function setCurrency(code) {
 }
 setCurrency('INR');
 
-export const money = (minor) => (minor % 100 === 0 ? whole : exact).format(minor / 100);
+export const setHidden = (on) => { hidden = on; };
+
+export const realMoney = (minor) => (minor % 100 === 0 ? whole : exact).format(minor / 100);
+// While amounts are hidden, every one looks the same, so its length gives nothing away.
+export const money = (minor) => (hidden
+  ? whole.formatToParts(0).map((p) => (p.type === 'integer' ? '••••' : p.value)).join('')
+  : realMoney(minor));
 
 export const symbol = () => whole.formatToParts(0).find((p) => p.type === 'currency').value;
 
 // Short form for chart labels. Written by hand because Intl's compact form for
 // en-IN prints thousands as "T", which few people read as thousand.
 export function shortMoney(minor) {
+  if (hidden) return '•••';
   const n = minor / 100;
   const units = currency === 'INR'
     ? [[1e7, 'Cr'], [1e5, 'L'], [1e3, 'k']]

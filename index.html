@@ -3,22 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>Money Tracker</title>
+<title>Kudukka</title>
 <meta name="description" content="Track what you spend and receive. Your records stay on your phone.">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#0E3D3A">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12302E">
+<meta name="theme-color" content="#02352f">
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Money">
+<meta name="apple-mobile-web-app-title" content="Kudukka">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; manifest-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/kudukka-192.png">
+<link rel="apple-touch-icon" href="icons/kudukka-180.png">
+<link rel="stylesheet" href="css/themes.css">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/coco.css">
+<script src="js/look.js"></script>
+<link rel="modulepreload" href="js/bill-screen.js">
+<link rel="modulepreload" href="js/bill.js">
+<link rel="modulepreload" href="js/calendar.js">
+<link rel="modulepreload" href="js/category.js">
+<link rel="modulepreload" href="js/coco.js">
+<link rel="modulepreload" href="js/entry.js">
+<link rel="modulepreload" href="js/fields.js">
+<link rel="modulepreload" href="js/format.js">
+<link rel="modulepreload" href="js/icons.js">
+<link rel="modulepreload" href="js/ledger.js">
+<link rel="modulepreload" href="js/lock.js">
+<link rel="modulepreload" href="js/menu.js">
+<link rel="modulepreload" href="js/more.js">
+<link rel="modulepreload" href="js/pages.js">
+<link rel="modulepreload" href="js/parse.js">
+<link rel="modulepreload" href="js/pull.js">
+<link rel="modulepreload" href="js/qr.js">
+<link rel="modulepreload" href="js/repeat.js">
+<link rel="modulepreload" href="js/scan.js">
+<link rel="modulepreload" href="js/screens.js">
+<link rel="modulepreload" href="js/sheets.js">
+<link rel="modulepreload" href="js/split.js">
+<link rel="modulepreload" href="js/statement.js">
+<link rel="modulepreload" href="js/store.js">
+<link rel="modulepreload" href="js/themes.js">
+<link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="js/who.js">
+<link rel="modulepreload" href="js/year.js">
+<noscript><style>.waiting { display: none; }</style></noscript>
 </head>
 <body>
-<main id="app"></main>
+<main id="app" aria-busy="true">
+<div class="waiting" aria-hidden="true">
+<header class="band home"><i class="bone month-bone"></i><i class="bone label-bone"></i><i class="bone hero-bone"></i><i class="bone"></i></header>
+<section><i class="bone short"></i><i class="bone row-bone"></i><i class="bone row-bone"></i><i class="bone row-bone"></i></section>
+<section><i class="bone short"></i><i class="bone row-bone"></i><i class="bone row-bone"></i><i class="bone row-bone"></i></section>
+</div>
+</main>
 <nav id="nav" aria-label="Main"></nav>
 <div id="toast" role="status"></div>
 <noscript>Please turn on JavaScript to use this app.</noscript>

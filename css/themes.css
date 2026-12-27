@@ -1,0 +1,387 @@
+/* Every color in the app, and the pictures that go with them, by theme. js/look.js puts
+   data-theme and data-dark on the page. Backwater is the default. Text on every surface
+   has a contrast of at least 4.5.
+
+   --status, if there is one, colors the phone's status bar; otherwise it takes --band.
+   --place is the picture at the top of the home screen: file, position / width. --place-blur stands in
+   for it while it loads. --foot is the ground under the bar. */
+
+:root {
+  /* What each picture looks like very blurred, shown until it has loaded. tools/make_art.py prints these. */
+  --blur-backwater: radial-gradient(75% 50% at 0% 5%, #5c988a, #5c988a00), radial-gradient(75% 50% at 0% 37%, #749174, #74917400), radial-gradient(75% 50% at 0% 65%, #6f7d56, #6f7d5600), radial-gradient(75% 50% at 0% 95%, #43694d, #43694d00), radial-gradient(75% 50% at 100% 5%, #609e91, #609e9100), radial-gradient(75% 50% at 100% 37%, #91ab8f, #91ab8f00), radial-gradient(75% 50% at 100% 65%, #6a7f5b, #6a7f5b00), radial-gradient(75% 50% at 100% 95%, #47745c, #47745c00), linear-gradient(#70a597, #ccd2b5, #aa7c48, #3f5337);
+  --blur-varkala: radial-gradient(75% 50% at 0% 5%, #6999c3, #6999c300), radial-gradient(75% 50% at 0% 37%, #d6bda7, #d6bda700), radial-gradient(75% 50% at 0% 65%, #fab97b, #fab97b00), radial-gradient(75% 50% at 0% 95%, #4681a5, #4681a500), radial-gradient(75% 50% at 100% 5%, #5d89aa, #5d89aa00), radial-gradient(75% 50% at 100% 37%, #948469, #94846900), radial-gradient(75% 50% at 100% 65%, #a0622a, #a0622a00), radial-gradient(75% 50% at 100% 95%, #b3885f, #b3885f00), linear-gradient(#6797c1, #d1b49d, #c59e62, #618a99);
+  --blur-thrissur: radial-gradient(75% 50% at 0% 5%, #984235, #98423500), radial-gradient(75% 50% at 0% 37%, #b7713d, #b7713d00), radial-gradient(75% 50% at 0% 65%, #794929, #79492900), radial-gradient(75% 50% at 0% 95%, #5f341f, #5f341f00), radial-gradient(75% 50% at 100% 5%, #974334, #97433400), radial-gradient(75% 50% at 100% 37%, #a65736, #a6573600), radial-gradient(75% 50% at 100% 65%, #67351e, #67351e00), radial-gradient(75% 50% at 100% 95%, #894824, #89482400), linear-gradient(#ac4f3c, #c67442, #a7653c, #824829);
+  --blur-wayanad: radial-gradient(75% 50% at 0% 5%, #a1b7c6, #a1b7c600), radial-gradient(75% 50% at 0% 37%, #6a8a83, #6a8a8300), radial-gradient(75% 50% at 0% 65%, #4d6e41, #4d6e4100), radial-gradient(75% 50% at 0% 95%, #2d4d24, #2d4d2400), radial-gradient(75% 50% at 100% 5%, #bfc3bb, #bfc3bb00), radial-gradient(75% 50% at 100% 37%, #4d6d55, #4d6d5500), radial-gradient(75% 50% at 100% 65%, #7c683f, #7c683f00), radial-gradient(75% 50% at 100% 95%, #445e21, #445e2100), linear-gradient(#d1d1cd, #839f9e, #496945, #5a6f25);
+  --blur-coco: radial-gradient(75% 50% at 0% 5%, #5c2915, #5c291500), radial-gradient(75% 50% at 0% 37%, #6a321c, #6a321c00), radial-gradient(75% 50% at 0% 65%, #6d331b, #6d331b00), radial-gradient(75% 50% at 0% 95%, #8e5a24, #8e5a2400), radial-gradient(75% 50% at 100% 5%, #642e19, #642e1900), radial-gradient(75% 50% at 100% 37%, #944d2a, #944d2a00), radial-gradient(75% 50% at 100% 65%, #ab5a2d, #ab5a2d00), radial-gradient(75% 50% at 100% 95%, #582a11, #582a1100), linear-gradient(#65301a, #844c31, #8b5330, #8c582a);
+
+  --page: #fff8ec;
+  --wash: #f3e6cd;
+  --raised: #fffdf8;
+  --ink: #1d2a24;
+  --soft: #5f6453;
+  --line: #efdfc6;
+  --band: #0a3e35;
+  --on-band: #fff4e2;
+  --on-band-wash: rgb(255 244 226 / 0.12);
+  --on-band-soft: #c9d8cc;
+  --mark: #f7ab38;
+  --mark-track: rgb(247 171 56 / 0.3);
+  --mark-over: #ff9f8a;
+  --on-mark: #241500;
+  --button: #0a3e35;
+  --on-button: #fff4e2;
+  --bar: #17695a;
+  --bar-track: #dde6d3;
+  --bar-quiet: #7fa898;
+  --good: #1f6b3a;
+  --bad: #b42318;
+  --bad-track: #f9d6c8;
+  --shade-1: #d5e5d6;
+  --shade-2: #9cc7b6;
+  --shade-3: #357f70;
+  --shade-4: #0e4f43;
+  --on-shade-low: #1d2a24;
+  --on-shade-high: #ffffff;
+  --ground: #feefdb;
+  --tile: #e3ecd9;
+  --heading: #0b3f37;
+  --edge: #8a7a5c;
+  --foot: #1f3d24;
+  --foot-left: url("../art/foot-backwater-left.svg");
+  --foot-right: url("../art/foot-backwater-right.svg");
+  --place: url("../art/place-backwater.webp") 1.125rem 50% / 17.5rem;
+  --place-blur: var(--blur-backwater);
+}
+[data-dark] {
+  --page: #1a2622;
+  --wash: #25342f;
+  --raised: #35483f;
+  --ink: #eef4ec;
+  --soft: #a4b5aa;
+  --line: #28362f;
+  --band: #0d3a32;
+  --on-band: #fff4e2;
+  --on-band-wash: rgb(255 244 226 / 0.12);
+  --on-band-soft: #c2d3c6;
+  --mark: #f7ab38;
+  --mark-track: rgb(247 171 56 / 0.3);
+  --mark-over: #ff9f8a;
+  --on-mark: #241500;
+  --button: #f7ab38;
+  --on-button: #241500;
+  --bar: #5bbba5;
+  --bar-track: #27433b;
+  --bar-quiet: #4f8577;
+  --good: #6fcd8f;
+  --bad: #ff9a86;
+  --bad-track: #45231e;
+  --shade-1: #24453c;
+  --shade-2: #2f6658;
+  --shade-3: #5bbba5;
+  --shade-4: #b2e6d8;
+  --on-shade-low: #ffffff;
+  --on-shade-high: #08170f;
+  --ground: #0e1513;
+  --tile: #25423a;
+  --heading: #e6f0e0;
+  --edge: #6c8579;
+}
+
+[data-theme="varkala"] {
+  --page: #fffaf1;
+  --wash: #f3e6d0;
+  --raised: #fffefa;
+  --ink: #14233a;
+  --soft: #59606b;
+  --line: #efe1cb;
+  --band: #12467c;
+  --on-band: #fff6e8;
+  --on-band-wash: rgb(255 246 232 / 0.12);
+  --on-band-soft: #c6d9ec;
+  --mark: #f8c27a;
+  --mark-track: rgb(248 194 122 / 0.3);
+  --mark-over: #ffab98;
+  --on-mark: #2a1600;
+  --button: #12467c;
+  --on-button: #fff6e8;
+  --bar: #1d66a8;
+  --bar-track: #dbe6ee;
+  --bar-quiet: #86add0;
+  --good: #1f6b3a;
+  --bad: #b42318;
+  --bad-track: #f9d6c8;
+  --shade-1: #d6e6f3;
+  --shade-2: #a0c6e6;
+  --shade-3: #3b78b3;
+  --shade-4: #154a80;
+  --on-shade-low: #14233a;
+  --on-shade-high: #ffffff;
+  --ground: #fcefdc;
+  --tile: #dfeaf2;
+  --heading: #123f70;
+  --edge: #857a66;
+  --foot: #17558f;
+  --foot-left: url("../art/foot-varkala-left.svg");
+  --foot-right: url("../art/foot-varkala-right.svg");
+  --place: url("../art/place-varkala.webp") 100% 45% / 21rem;
+  --place-blur: var(--blur-varkala);
+}
+[data-dark][data-theme="varkala"] {
+  --page: #172233;
+  --wash: #223046;
+  --raised: #34455f;
+  --ink: #edf3fb;
+  --soft: #a4b3c8;
+  --line: #26344a;
+  --band: #123a66;
+  --on-band: #fff6e8;
+  --on-band-wash: rgb(255 246 232 / 0.12);
+  --on-band-soft: #bdd2e8;
+  --mark: #f8c27a;
+  --mark-track: rgb(248 194 122 / 0.3);
+  --mark-over: #ffab98;
+  --on-mark: #2a1600;
+  --button: #f8c27a;
+  --on-button: #2a1600;
+  --bar: #7db5ea;
+  --bar-track: #23405f;
+  --bar-quiet: #527aa5;
+  --good: #6fcd8f;
+  --bad: #ff9a86;
+  --bad-track: #45231e;
+  --shade-1: #213f60;
+  --shade-2: #315f90;
+  --shade-3: #7db5ea;
+  --shade-4: #c2def8;
+  --on-shade-low: #ffffff;
+  --on-shade-high: #08131f;
+  --ground: #0c131e;
+  --tile: #223c58;
+  --heading: #dfeaf7;
+  --edge: #6a7f9b;
+}
+
+[data-theme="thrissur"] {
+  --page: #fff8ed;
+  --wash: #f6e4cb;
+  --raised: #fffdf8;
+  --ink: #2e1113;
+  --soft: #73544c;
+  --line: #f1dec4;
+  --band: #6a1320;
+  --on-band: #fff4e2;
+  --on-band-wash: rgb(255 244 226 / 0.12);
+  --on-band-soft: #eccdb8;
+  --mark: #f4b942;
+  --mark-track: rgb(244 185 66 / 0.3);
+  --mark-over: #ffb3a0;
+  --on-mark: #2a1200;
+  --button: #6a1320;
+  --on-button: #fff4e2;
+  --bar: #8f5209;
+  --bar-track: #f7e2ba;
+  --bar-quiet: #d0a45e;
+  --good: #1f6b3a;
+  --bad: #b42318;
+  --bad-track: #f9d3ca;
+  --shade-1: #fbe3b3;
+  --shade-2: #efbd62;
+  --shade-3: #a4521b;
+  --shade-4: #6a1320;
+  --on-shade-low: #2e1113;
+  --on-shade-high: #ffffff;
+  --ground: #fdeedb;
+  --tile: #fbe4b8;
+  --heading: #6a1320;
+  --edge: #94745a;
+  --foot: #7c1f2b;
+  --foot-left: url("../art/foot-thrissur-left.svg");
+  --foot-right: url("../art/foot-thrissur-right.svg");
+  --place: url("../art/place-thrissur.webp") 1.75rem 40% / 20.5rem;
+  --place-blur: var(--blur-thrissur);
+}
+[data-dark][data-theme="thrissur"] {
+  --page: #2a1717;
+  --wash: #3a2222;
+  --raised: #513232;
+  --ink: #f9ece4;
+  --soft: #c9a99f;
+  --line: #3f2625;
+  --band: #541019;
+  --on-band: #fff4e2;
+  --on-band-wash: rgb(255 244 226 / 0.12);
+  --on-band-soft: #e6c6b2;
+  --mark: #f4b942;
+  --mark-track: rgb(244 185 66 / 0.3);
+  --mark-over: #ffb3a0;
+  --on-mark: #2a1200;
+  --button: #f4b942;
+  --on-button: #2a1200;
+  --bar: #e6b04e;
+  --bar-track: #4c3320;
+  --bar-quiet: #93703a;
+  --good: #6fcd8f;
+  --bad: #ff9a86;
+  --bad-track: #55231f;
+  --shade-1: #4c3118;
+  --shade-2: #7d5220;
+  --shade-3: #e0a843;
+  --shade-4: #f8deaa;
+  --on-shade-low: #ffffff;
+  --on-shade-high: #1f0f02;
+  --ground: #180c0c;
+  --tile: #4a2c1c;
+  --heading: #f9e3c4;
+  --edge: #94706a;
+}
+
+[data-theme="wayanad"] {
+  --page: #fbfdf7;
+  --wash: #dfe9db;
+  --raised: #ffffff;
+  --ink: #17230f;
+  --soft: #55634f;
+  --line: #d9e4d4;
+  --band: #234a22;
+  --on-band: #f6fbef;
+  --on-band-wash: rgb(246 251 239 / 0.12);
+  --on-band-soft: #c8d9c0;
+  --mark: #d3e07c;
+  --mark-track: rgb(211 224 124 / 0.3);
+  --mark-over: #ffb09e;
+  --on-mark: #1c2200;
+  --button: #234a22;
+  --on-button: #f6fbef;
+  --bar: #3d7030;
+  --bar-track: #dbe8d4;
+  --bar-quiet: #93b285;
+  --good: #1f6b3a;
+  --bad: #b42318;
+  --bad-track: #f7d5cc;
+  --shade-1: #d6e7cf;
+  --shade-2: #a6c998;
+  --shade-3: #4b7c3c;
+  --shade-4: #274f22;
+  --on-shade-low: #17230f;
+  --on-shade-high: #ffffff;
+  --ground: #eaf1e8;
+  --tile: #dcead3;
+  --heading: #234a22;
+  --edge: #73836b;
+  --foot: #3a6b33;
+  --foot-left: url("../art/foot-wayanad-left.svg");
+  --foot-right: url("../art/foot-wayanad-right.svg");
+  --place: url("../art/place-wayanad.webp") 100% 50% / 19.25rem;
+  --place-blur: var(--blur-wayanad);
+}
+[data-dark][data-theme="wayanad"] {
+  --page: #1a2318;
+  --wash: #263224;
+  --raised: #384836;
+  --ink: #eff6ea;
+  --soft: #a9b8a2;
+  --line: #293727;
+  --band: #1c3f1c;
+  --on-band: #f6fbef;
+  --on-band-wash: rgb(246 251 239 / 0.12);
+  --on-band-soft: #c2d4ba;
+  --mark: #d3e07c;
+  --mark-track: rgb(211 224 124 / 0.3);
+  --mark-over: #ffb09e;
+  --on-mark: #1c2200;
+  --button: #d3e07c;
+  --on-button: #1c2200;
+  --bar: #95c97e;
+  --bar-track: #2a4225;
+  --bar-quiet: #5f8551;
+  --good: #6fcd8f;
+  --bad: #ff9a86;
+  --bad-track: #45231e;
+  --shade-1: #294523;
+  --shade-2: #3f6b34;
+  --shade-3: #95c97e;
+  --shade-4: #d0ebc0;
+  --on-shade-low: #ffffff;
+  --on-shade-high: #0d1a08;
+  --ground: #0e140d;
+  --tile: #2a4226;
+  --heading: #e3f0da;
+  --edge: #6f866a;
+}
+
+[data-theme="coco"] {
+  --page: #fff0dd;
+  --wash: #fae5ca;
+  --raised: #fffaf2;
+  --ink: #2b150c;
+  --soft: #74503b;
+  --line: #f1d9bb;
+  --band: #5a2814;
+  --on-band: #fff4e2;
+  --on-band-wash: rgb(255 244 226 / 0.12);
+  --on-band-soft: #ecd2b8;
+  --mark: #fcb643;
+  --mark-track: rgb(252 182 67 / 0.3);
+  --mark-over: #ff9f8a;
+  --on-mark: #241500;
+  --button: #682c13;
+  --on-button: #fff4e2;
+  --bar: #98421a;
+  --bar-track: #f8dcb9;
+  --bar-quiet: #d39a6c;
+  --good: #1f6b3a;
+  --bad: #b42318;
+  --bad-track: #f9d6c8;
+  --shade-1: #fbd9ad;
+  --shade-2: #eeb07a;
+  --shade-3: #b05f2c;
+  --shade-4: #6b2d12;
+  --on-shade-low: #2b150c;
+  --on-shade-high: #ffffff;
+  --ground: #fde3c4;
+  --tile: #fbd5a3;
+  --heading: #542411;
+  --edge: #a5764a;
+  --status: #fde3c4;
+  --foot: #4a2010;
+  --foot-left: url("../art/foot-coco-left.svg");
+  --foot-right: url("../art/foot-coco-right.svg");
+}
+[data-dark][data-theme="coco"] {
+  --page: #261a14;
+  --wash: #35251c;
+  --raised: #4a342a;
+  --ink: #f7ede5;
+  --soft: #c5ad9c;
+  --line: #3a291f;
+  --band: #4e2312;
+  --on-band: #fff4e2;
+  --on-band-wash: rgb(255 244 226 / 0.12);
+  --on-band-soft: #e3c8ae;
+  --mark: #fcb643;
+  --mark-track: rgb(252 182 67 / 0.3);
+  --mark-over: #ff9f8a;
+  --on-mark: #241500;
+  --button: #fcb643;
+  --on-button: #241206;
+  --bar: #e3a565;
+  --bar-track: #45301f;
+  --bar-quiet: #8f664a;
+  --good: #6fcd8f;
+  --bad: #ff9a86;
+  --bad-track: #4a251f;
+  --shade-1: #4a3020;
+  --shade-2: #7a4a2a;
+  --shade-3: #dc9f63;
+  --shade-4: #f3d3b0;
+  --on-shade-low: #ffffff;
+  --on-shade-high: #1f1008;
+  --ground: #17100c;
+  --tile: #4a2f1e;
+  --heading: #f7e3c8;
+  --edge: #8f6d56;
+  --status: #17100c;
+}
+
+:root { color-scheme: light; }
+:root[data-dark] { color-scheme: dark; }

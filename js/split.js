@@ -1,7 +1,7 @@
 // The sheet for sharing one bill with friends.
 
 import { state, person, newId } from './store.js';
-import { money, parseAmount, tidyAmount, amountForEditing } from './format.js';
+import { realMoney, parseAmount, tidyAmount, amountForEditing } from './format.js';
 import { resolveSplit } from './ledger.js';
 import { tidyWhileTyping } from './fields.js';
 import { esc, openSheet, save } from './ui.js';
@@ -16,13 +16,14 @@ export function openSplit(total, current, done) {
   const choices = current ? structuredClone(current) : { people: [], payer: null, custom: null, mine: null };
   const dialog = openSheet(`
     <form novalidate>
-      <h2>Split ${money(total)}</h2>
+      <h2>Split ${realMoney(total)}</h2>
       <fieldset class="chips"><legend>Who shared it with you</legend><div data-people></div></fieldset>
       <div class="add-line">
         <input name="friend" maxlength="24" placeholder="Add a friend" aria-label="Friend’s name" autocomplete="off" enterkeyhint="done">
         <button type="button" class="button quiet" data-add-friend>Add</button>
       </div>
       <div data-shares></div>
+      ${current ? '' : '<p class="by-item"><a class="link" href="#/bill">Split by what each person had, from a photo of the bill</a></p>'}
       <p class="error" role="alert"></p>
       <div class="sheet-actions">
         <button type="button" class="button quiet" data-none>${current ? 'Don’t split' : 'Cancel'}</button>
@@ -56,7 +57,7 @@ export function openSplit(total, current, done) {
       <div class="shares">
         ${choices.payer
           ? field('mine', 'Your share', mine)
-          : `<p class="share"><span>Your share</span><b data-mine>${money(mine)}</b></p>
+          : `<p class="share"><span>Your share</span><b data-mine>${realMoney(mine)}</b></p>
              ${choices.people.map((id) => field(`share-${id}`, person(id).name, result.split?.find((s) => s.person === id).amount ?? choices.custom?.[id])).join('')}`}
       </div>
       <p class="hint">${choices.payer ? `Your share is added to what you owe ${esc(person(choices.payer).name)}.` : 'Only your share counts as your spending.'}</p>`;
@@ -99,11 +100,12 @@ export function openSplit(total, current, done) {
       choices.custom ||= Object.fromEntries(resolveSplit(total, choices).split.map((s) => [s.person, s.amount]));
       choices.custom[name.slice(6)] = parseAmount(value);
       const result = resolveSplit(total, choices);
-      dialog.querySelector('[data-mine]').textContent = money(result.amount ?? 0);
+      dialog.querySelector('[data-mine]').textContent = realMoney(result.amount ?? 0);
     } else return;
     error.textContent = resolveSplit(total, choices).error || '';
   });
   dialog.querySelector('[data-add-friend]').addEventListener('click', addFriend);
+  dialog.querySelector('.by-item')?.addEventListener('click', () => document.querySelectorAll('dialog[open]').forEach((d) => d.close()));
   form.elements.friend.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); addFriend(); }
   });
