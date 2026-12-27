@@ -442,6 +442,11 @@ export function settings({ canInstall, installed, kept }) {
         <small>Changes the symbol only. Amounts are not converted.</small></label>
     </section>
     <section>
+      <h2>Share Kudukka</h2>
+      <p class="hint">Sends a link to the app. Your own records are never included.</p>
+      <button type="button" class="button quiet" data-do="share-app">Share app</button>
+    </section>
+    <section>
       <h2>Start again</h2>
       <p class="hint">Deletes everything you have recorded or set up on this phone.</p>
       <button type="button" class="button quiet warn" data-erase>Delete everything</button>

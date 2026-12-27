@@ -511,7 +511,8 @@ summary { padding: 0.75rem 0; font-weight: 650; cursor: pointer; }
 
 /* ---- navigation ---- */
 
-/* The ground the bar floats over, with something from the place growing in each corner. */
+/* Something from the place grows in each corner, behind the bar and down to the edge of the screen.
+   No solid color across the bottom: on phones that keep room there, it looks like a stray bar. */
 body::after {
   content: "";
   position: fixed;
@@ -519,12 +520,12 @@ body::after {
   left: 50%;
   bottom: 0;
   width: min(100%, 30rem);
-  height: calc(var(--safe-bottom) + 7.5rem);
+  height: calc(var(--safe-bottom) + 6.5rem);
   translate: -50% 0;
   background:
-    linear-gradient(var(--foot), var(--foot)) bottom / 100% calc(var(--safe-bottom) + 1.5rem) no-repeat,
-    var(--foot-left) left bottom calc(var(--safe-bottom) + 0.75rem) / 5.25rem auto no-repeat,
-    var(--foot-right) right bottom calc(var(--safe-bottom) + 0.75rem) / 5.25rem auto no-repeat;
+    var(--foot-left) left bottom / auto 100% no-repeat,
+    var(--foot-right) right bottom / auto 100% no-repeat,
+    linear-gradient(to top, var(--ground) calc(var(--safe-bottom) + 0.5rem), transparent calc(var(--safe-bottom) + 3rem));
   pointer-events: none;
 }
 nav {

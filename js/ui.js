@@ -64,6 +64,24 @@ function leave(dialog) {
   dialog.leaving = true;
   dialog.close();
 }
+// Opens the phone's share menu, or copies the words where there is none.
+export async function share({ copied, ...what }) {
+  if (navigator.share) {
+    try {
+      await navigator.share(what);
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return; // they closed the share menu
+    }
+  }
+  try {
+    await navigator.clipboard.writeText([what.text, what.url].filter(Boolean).join(' '));
+    toast(copied);
+  } catch {
+    toast('This browser can’t share or copy it.');
+  }
+}
+
 // Closes the sheet on top, if there is one, and says whether there was.
 export function leaveTop() {
   const top = openSheets().at(-1);

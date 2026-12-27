@@ -3,7 +3,7 @@
 import { state, commit, person, category, fallbackCategory, newId, addOnce } from './store.js';
 import { money, realMoney, parseAmount, today, dayLabel } from './format.js';
 import { icon } from './icons.js';
-import { esc, save, saveWithUndo, toast, changed, boneRows } from './ui.js';
+import { esc, save, saveWithUndo, share, toast, changed, boneRows } from './ui.js';
 import { openForm, textField, amountField } from './fields.js';
 import { readBill, shareBill, toPay, gapOf, showUnits } from './bill.js';
 import { readWho } from './who.js';
@@ -399,7 +399,7 @@ function saveBill() {
   toast(message, { label: 'Change', run: () => changeEntry(entry.id) });
 }
 
-async function send() {
+function send() {
   keep();
   const { bill, shares, payer } = work();
   const myName = state.upi.name || 'Me';
@@ -407,16 +407,7 @@ async function send() {
   const pay = payer === 'me' && state.upi.id && state.currency === 'INR' ? `\n\nMy UPI ID is ${state.upi.id}.` : payer === 'me' ? '' : `\n\n${payer} paid.`;
   const text = `${bill.place || 'Our bill'}${bill.date ? `, ${dayLabel(bill.date)}` : ''}: ${realMoney(shares.pay)}\n\n${lines.join('\n')}`
     + `${bill.charges.length ? '\n\nTax and charges are included.' : ''}${pay}`;
-  if (navigator.share) {
-    try { await navigator.share({ text }); } catch { /* they closed the share menu */ }
-    return;
-  }
-  try {
-    await navigator.clipboard.writeText(text);
-    toast('Copied. Paste it into your group chat.');
-  } catch {
-    toast('This browser can’t share or copy it.');
-  }
+  return share({ text, copied: 'Copied. Paste it into your group chat.' });
 }
 
 // ---- taps and typing ----
