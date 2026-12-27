@@ -4,7 +4,7 @@ import { state, person, trip, addOnce, takeOut, newId, isUpiId, fallbackCategory
 import { money, realMoney, today, monthOf, shiftMonth, monthName, parseAmount, isRealDate } from './format.js';
 import { owedBy, hasHistory, expected } from './ledger.js';
 import { amountField, textField, dateField, selectField, openForm } from './fields.js';
-import { esc, openSheet, save, saveWithUndo, ask, toast } from './ui.js';
+import { esc, openSheet, save, saveWithUndo, ask, share, toast } from './ui.js';
 import { qrSvg } from './qr.js';
 import { unlock, tidyPassword } from './lock.js';
 
@@ -136,19 +136,10 @@ export function openQr(id) {
   dialog.querySelector('[data-change]').addEventListener('click', () => { dialog.close(); openUpi(() => openQr(id)); });
 }
 
-export async function remind(id) {
+export function remind(id) {
   const { name } = person(id);
   const text = `Hi ${name}, you owe me ${realMoney(owedBy(id))} for our shared bills.${state.upi.id && state.currency === 'INR' ? ` My UPI ID is ${state.upi.id}.` : ''}`;
-  if (navigator.share) {
-    try { await navigator.share({ text }); } catch { /* they closed the share menu */ }
-    return;
-  }
-  try {
-    await navigator.clipboard.writeText(text);
-    toast('Reminder copied. Paste it into a message.');
-  } catch {
-    toast('This browser can’t share or copy the reminder.');
-  }
+  return share({ text, copied: 'Reminder copied. Paste it into a message.' });
 }
 
 // ---- trips ----

@@ -3,7 +3,7 @@
 import { state, category, newId, reload, isOurKey, readBackup, replaceAll, eraseAll, csvText, lockOf } from './store.js';
 import { setCurrency, setHidden, money, today, monthOf, shiftMonth, dayInText } from './format.js';
 import { icon } from './icons.js';
-import { save, ask, toast, changed } from './ui.js';
+import { save, ask, share, toast, changed } from './ui.js';
 import { addEntry, changeEntry, changeRepeat, addRepeat, saveEntry } from './entry.js';
 import { openCategory, openBudget } from './category.js';
 import * as sheets from './sheets.js';
@@ -21,6 +21,7 @@ import { billScreen, billDrawn, billActions, billInput, billChange, addBillPerso
 const { view } = screens;
 const main = document.getElementById('app');
 const nav = document.getElementById('nav');
+const HOME_PAGE = 'https://abelbobygh.github.io/money-tracker/'; // where other people can get the app
 
 // Each address: its title, the tab it belongs to, and what draws it.
 const ROUTES = {
@@ -263,6 +264,12 @@ const actions = {
   export: exportCsv,
   menu: () => openMenu(act),
   keys: openKeys,
+  'share-app': () => share({
+    title: 'Kudukka',
+    text: 'Kudukka is a free money tracker that works without internet and keeps your records on your own phone.',
+    url: HOME_PAGE,
+    copied: 'Link copied. Paste it into a message.',
+  }),
   theme: (id) => save((s) => { s.theme = id; }),
   mode: (id) => save((s) => { s.mode = id; }),
   day: (date) => { view.day = view.day === date ? '' : date; render(); main.querySelector(`[data-id="${date}"]`)?.focus({ preventScroll: true }); },

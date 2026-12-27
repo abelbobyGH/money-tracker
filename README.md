@@ -56,7 +56,7 @@ After changing any file, raise the number in `CACHE` in `web/sw.js`, or phones k
 | `web/js/sheets.js`, `web/js/split.js`, `web/js/fields.js` | Smaller sheets (including the backup ones), the split sheet, and their form fields |
 | `web/js/entry.js` | The sheet for adding or changing an entry |
 | `web/js/category.js` | The category and monthly budget sheets |
-| `web/js/ui.js` | Bottom sheets, the message bar, undo, and the few questions asked |
+| `web/js/ui.js` | Bottom sheets, the message bar, undo, sharing, and the few questions asked |
 | `web/js/pull.js` | Pulling a sheet down to close it |
 | `web/js/pages.js` | Moving between screens: the movement, going back, and where each screen was scrolled to |
 | `web/js/menu.js` | The menu that finds anything (Ctrl K or ⌘K, or the search button in More) and the keyboard shortcuts |

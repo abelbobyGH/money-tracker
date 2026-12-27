@@ -43,7 +43,7 @@ export function more() {
       ${link('#/import', 'load', 'Import a bank statement', 'Add what you missed from a CSV file')}
       ${link('#/year', 'star', 'Year in review', `Your ${today().slice(0, 4)} so far`)}
       ${link('#/theme', 'palette', 'Theme', THEMES.find((t) => t.id === state.theme).name)}
-      ${link('#/settings', 'sliders', 'Settings', 'Backup, currency and install')}
+      ${link('#/settings', 'sliders', 'Settings', 'Backup, currency and sharing')}
     </ul></section>`;
 }
 

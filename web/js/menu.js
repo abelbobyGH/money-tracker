@@ -27,7 +27,7 @@ const PAGES = [
   ['import', 'load', 'Import a bank statement', 'csv upload'],
   ['year', 'star', 'Year in review', 'share picture'],
   ['theme', 'palette', 'Theme', 'colors dark light look coco'],
-  ['settings', 'sliders', 'Settings', 'backup restore currency install delete'],
+  ['settings', 'sliders', 'Settings', 'backup restore currency install share delete'],
 ];
 // What app.js calls it, icon, name, other words and its key. The first ones show before anything is typed.
 const DEEDS = () => [
@@ -44,6 +44,7 @@ const DEEDS = () => [
   ['transfer', 'wallet', 'Took out cash', 'atm withdraw', '', 'cash'],
   ['transfer', 'bank', 'Paid in cash', 'deposit', '', 'bank'],
   ['export', 'load', 'Export for Excel or Sheets', 'csv spreadsheet'],
+  ['share-app', 'people', 'Share Kudukka', 'send link app friend invite'],
   ...THEMES.filter((t) => t.id !== state.theme).map((t) => ['theme', 'palette', `${t.name} theme`, 'color look', '', t.id]),
   ...MODES.filter(([id]) => id !== state.mode).map(([id, name]) => ['mode', 'palette', id === 'auto' ? 'Light or dark: match the phone' : `${name} mode`, 'theme look', '', id]),
   ...(keyboard.matches ? [['keys', 'dots', 'Keyboard shortcuts', 'help', '?']] : []),

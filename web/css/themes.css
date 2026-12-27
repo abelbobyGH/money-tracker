@@ -4,7 +4,7 @@
 
    --status, if there is one, colors the phone's status bar; otherwise it takes --band.
    --place is the picture at the top of the home screen: file, position / width. --place-blur stands in
-   for it while it loads. --foot is the ground under the bar. */
+   for it while it loads. */
 
 :root {
   /* What each picture looks like very blurred, shown until it has loaded. tools/make_art.py prints these. */
@@ -46,7 +46,6 @@
   --tile: #e3ecd9;
   --heading: #0b3f37;
   --edge: #8a7a5c;
-  --foot: #1f3d24;
   --foot-left: url("../art/foot-backwater-left.svg");
   --foot-right: url("../art/foot-backwater-right.svg");
   --place: url("../art/place-backwater.webp") 1.125rem 50% / 17.5rem;
@@ -120,7 +119,6 @@
   --tile: #dfeaf2;
   --heading: #123f70;
   --edge: #857a66;
-  --foot: #17558f;
   --foot-left: url("../art/foot-varkala-left.svg");
   --foot-right: url("../art/foot-varkala-right.svg");
   --place: url("../art/place-varkala.webp") 100% 45% / 21rem;
@@ -194,7 +192,6 @@
   --tile: #fbe4b8;
   --heading: #6a1320;
   --edge: #94745a;
-  --foot: #7c1f2b;
   --foot-left: url("../art/foot-thrissur-left.svg");
   --foot-right: url("../art/foot-thrissur-right.svg");
   --place: url("../art/place-thrissur.webp") 1.75rem 40% / 20.5rem;
@@ -268,7 +265,6 @@
   --tile: #dcead3;
   --heading: #234a22;
   --edge: #73836b;
-  --foot: #3a6b33;
   --foot-left: url("../art/foot-wayanad-left.svg");
   --foot-right: url("../art/foot-wayanad-right.svg");
   --place: url("../art/place-wayanad.webp") 100% 50% / 19.25rem;
@@ -343,7 +339,6 @@
   --heading: #542411;
   --edge: #a5764a;
   --status: #fde3c4;
-  --foot: #4a2010;
   --foot-left: url("../art/foot-coco-left.svg");
   --foot-right: url("../art/foot-coco-right.svg");
 }
