@@ -10,6 +10,14 @@
 
 /* ---- base ---- */
 
+/* Rounded on every phone, and kept with the app. Other scripts, such as Malayalam, use the phone's own font. */
+@font-face {
+  font-family: Nunito;
+  src: url("../fonts/nunito.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+
 *, *::before, *::after { box-sizing: border-box; }
 html {
   -webkit-tap-highlight-color: transparent;
@@ -23,7 +31,7 @@ body {
   min-height: 100dvh;
   background: var(--ground);
   color: var(--ink);
-  font: 400 1rem/1.45 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  font: 400 1rem/1.45 Nunito, ui-rounded, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
   font-variant-numeric: tabular-nums; /* every digit takes the same room, so amounts do not jiggle */
   overscroll-behavior: none;
 }
@@ -142,7 +150,7 @@ a { color: inherit; }
 .hero {
   --beside: 0rem;
   font-size: 2.25rem;
-  font-size: clamp(1.5rem, calc((100cqi - var(--beside)) / (var(--n, 9) * 0.56)), 3.25rem);
+  font-size: clamp(1.5rem, calc((100cqi - var(--beside)) / (var(--n, 9) * 0.6)), 3.25rem);
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.02em;

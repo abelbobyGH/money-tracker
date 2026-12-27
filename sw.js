@@ -2,7 +2,7 @@
 // fetched and replaced as one set, so an update never mixes old and new files.
 // After changing any file, raise the number in CACHE.
 
-const CACHE = 'money-tracker-12';
+const CACHE = 'money-tracker-13';
 // The bill reader: 21 MB, loaded the first time a photo is read and kept apart, so updating the
 // app does not load it again. Raise this number only if a file in reader/ changes.
 const READER = 'money-tracker-reader-1';
@@ -13,6 +13,7 @@ const FILES = [
   'css/app.css',
   'css/coco.css',
   'css/themes.css',
+  'fonts/nunito.woff2',
   'js/app.js',
   'js/bill-screen.js',
   'js/bill.js',

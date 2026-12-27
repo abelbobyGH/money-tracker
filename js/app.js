@@ -429,6 +429,7 @@ main.addEventListener('change', (e) => {
 // ---- the outside world ----
 
 document.addEventListener('data-changed', render);
+document.fonts?.ready.then(() => { if (route().name === 'year') drawPicture(); }); // a picture keeps the font it was drawn with
 document.addEventListener('data-changed', () => protect(), { once: true });
 window.addEventListener('storage', (e) => {
   if (isOurKey(e.key)) { reload(); render(); }
