@@ -298,6 +298,7 @@ eq('deleting everything leaves no spare copy', [localStorage.getItem(DAMAGED), O
     await Promise.all([...code.matchAll(/from '\.\/([\w-]+\.js)'/g)].map((x) => follow(x[1])));
   };
   await follow('app.js');
+  eq('no fixed color for the strip under the app on Android', 'theme_color' in JSON.parse(await textOf('manifest.webmanifest')), false);
   eq('no script is missing from the offline copy', [...used].filter((x) => !kept.includes(x)), []);
   eq('no script is fetched late, or for nothing', [[...used].filter((x) => x !== 'app.js' && !early.includes(x)), early.filter((x) => !used.has(x))], [[], []]);
 }

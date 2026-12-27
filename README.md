@@ -56,6 +56,7 @@ After changing any file, raise the number in `CACHE` in `web/sw.js`, or phones k
 | `web/js/sheets.js`, `web/js/split.js`, `web/js/fields.js` | Smaller sheets (including the backup ones), the split sheet, and their form fields |
 | `web/js/entry.js` | The sheet for adding or changing an entry |
 | `web/js/category.js` | The category and monthly budget sheets |
+| `web/fonts/` | Nunito, cut down by `tools/make_font.py` to Latin letters and weights 400 to 800, with its license (SIL Open Font License) |
 | `web/js/ui.js` | Bottom sheets, the message bar, undo, sharing, and the few questions asked |
 | `web/js/pull.js` | Pulling a sheet down to close it |
 | `web/js/pages.js` | Moving between screens: the movement, going back, and where each screen was scrolled to |
@@ -70,6 +71,7 @@ After changing any file, raise the number in `CACHE` in `web/sw.js`, or phones k
 
 The app was first called Money Tracker. The repository, web address, saved data and backup files keep `money-tracker` inside, because changing any of them would cut people off from their records.
 To add a theme, give it a name in `themes.js`, a light and a dark set of colors in `themes.css`, and a `place-` picture and two `foot-` drawings in `web/art/`. List the new files in `sw.js`, and copy the theme's `--blur-` line from `tools/make_art.py`, which stands in for the picture while it loads.
+Leave `theme_color` out of the manifest. Android paints the strip under an installed app with it, one fixed color for every theme. Without it, the strip follows the phone's light or dark setting. The top bar takes its color from the page, in `look.js`.
 Show amounts with `money()`, which respects the eye. `realMoney()` is only for text a friend receives and for amounts being typed.
 Delete at once with `saveWithUndo()` and let people take it back, instead of asking first. Only replacing or deleting everything asks.
 A sheet makes one id when it opens and adds with `addOnce()`, so tapping Save twice never saves twice.
@@ -83,6 +85,7 @@ Deleting an icon or a payment method from the code is safe: older entries fall b
 
 - Keyboard behaviour in the sheets, on both Android and iPhone.
 - Safe areas around the notch and home bar once installed.
+- The strip under the installed app on Android: it should be dark or light like the phone, not teal.
 - Pulling a sheet down, and the phone's back gesture with and without a sheet open, on both Android and iPhone.
 - A payment made by scanning the UPI QR code. The code reads back correctly, but no UPI app has scanned it.
 - Saving a locked backup through the share menu, on both Android and iPhone.
