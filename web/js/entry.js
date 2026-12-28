@@ -7,12 +7,18 @@ import {
   money, realMoney, symbol, parseAmount, tidyAmount, amountForEditing, today, dayLabel, dayInText, isRealDate, monthOf,
 } from './format.js';
 import { icon } from './icons.js';
+import { buzz } from './buzz.js';
 import { esc, openSheet, save, saveWithUndo, toast } from './ui.js';
 import { openCategory } from './category.js';
 import { openSplit, nameList } from './split.js';
 import { openTrip } from './sheets.js';
 import { resolveSplit, splitChoices } from './ledger.js';
 import { addDue, isRepeated, nextDate } from './repeat.js';
+
+// Holding erase: how long before it repeats, and how long between digits after that.
+const HOLD = 400;
+const REPEAT = 70;
+const LIT = 90; // how long a key stays lit after a quick tap, so it can be seen
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'erase'];
 
@@ -144,23 +150,49 @@ function openSheetFor({ draft, existing = null, rule = null, every = '' }) {
   // browsers drop the click of a second finger. Clicks still serve keyboards.
   const pressed = new Set();
   const pad = dialog.querySelector('.keypad');
+  const lights = new Map(); // keys about to go dark
+  let erasing;
+  const stopErasing = () => clearTimeout(erasing);
+  const eraseOn = (felt) => {
+    if (!amount.value || !dialog.open) return;
+    press('erase');
+    if (felt) buzz();
+    erasing = setTimeout(() => eraseOn(felt), REPEAT);
+  };
   pad.addEventListener('pointerdown', (e) => {
     const key = e.target.closest('[data-key]');
     if (!key || e.button) return;
     pressed.add(key);
+    clearTimeout(lights.get(key));
+    key.classList.add('down'); // phones wait a moment before they count a key as :active
     press(key.dataset.key);
+    if (key.dataset.key === 'erase') {
+      stopErasing();
+      erasing = setTimeout(() => eraseOn(e.pointerType === 'touch'), HOLD);
+    }
   });
   pad.addEventListener('click', (e) => {
     const key = e.target.closest('[data-key]');
     if (key && !pressed.delete(key)) press(key.dataset.key);
   });
+  const letGo = (key) => {
+    clearTimeout(lights.get(key));
+    lights.set(key, setTimeout(() => key.classList.remove('down'), LIT));
+    if (key.dataset.key === 'erase') stopErasing();
+  };
   const release = (e) => {
     const key = e.target.closest?.('[data-key]');
+    if (key) letGo(key);
     // The click, when there is one, follows pointerup, so clear just after it.
     if (key) setTimeout(() => pressed.delete(key), 50);
   };
   pad.addEventListener('pointerup', release);
   pad.addEventListener('pointercancel', release);
+  pad.addEventListener('pointerout', (e) => { // a mouse can leave a key while it is down
+    const key = e.target.closest('[data-key]');
+    if (key && !key.contains(e.relatedTarget)) letGo(key);
+  });
+  pad.addEventListener('contextmenu', (e) => e.preventDefault()); // from a long press
 
   // ---- everything else ----
   form.addEventListener('change', (e) => {
