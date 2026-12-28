@@ -78,7 +78,7 @@ function next(installed) {
 export const STEPS = [
   { pose: 'hug', title: 'Welcome to Kudukka', text: 'A kudukka is the clay pot that Kerala saves its coins in. This one keeps track of your money. Pick who shows you around.', show: faces, real: true },
   { pose: 'fetch', title: 'Write it like you say it', text: 'Type what you spent on one line and tap Add. The category and how you paid are filled in for you. For a number pad, tap the big plus.', where: ['home', 'Home'], show: typing },
-  { pose: 'rich', title: 'Know what is left', text: 'Set a monthly budget, and Home shows what you can still spend and how much that is a day.', where: ['gauge', 'More, then Budget and categories'], show: spending },
+  { pose: 'rich', title: 'Know what is left', text: 'Set a monthly budget, and Home shows what you can still spend and how much that is a day.', where: ['gauge', 'More, then Budget'], show: spending },
   { pose: 'chart', title: 'See where it went', text: 'Your spending by category, day and month. The stronger a day’s color, the more it cost. Tap one to see what you bought.', where: ['chart', 'Insights'], show: charts },
   { pose: 'list', title: 'Split a bill from a photo', text: 'Take a photo, say who had what, and see what each person owes. The first photo needs internet.', where: ['receipt', 'More, then Split a bill'], show: bill },
   { pose: 'sleep', title: 'Rent adds itself', text: 'Enter rent, recharges or your salary once. Bills still to come are set aside from what you have left.', where: ['repeat', 'More, then Repeating entries'], show: coming },

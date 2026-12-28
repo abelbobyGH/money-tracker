@@ -14,7 +14,7 @@ const c = await import(`${at}calendar.js`);
 const y = await import(`${at}year.js`);
 const k = await import(`${at}lock.js`);
 const sheets = await import(`${at}sheets.js`);
-const { openCategory } = await import(`${at}category.js`);
+const { openCategory, openCategories } = await import(`${at}category.js`);
 const { changeEntry, addRepeat } = await import(`${at}entry.js`);
 const { pickFrom } = await import(`${at}menu.js`);
 const { THEMES } = await import(`${at}themes.js`);
@@ -265,7 +265,7 @@ eq('deleting everything leaves no spare copy', [localStorage.getItem(DAMAGED), O
   for (const [name, open, press] of [
     ['payment', () => sheets.changeSettlement('x'), '[data-remove]'], ['cash move', () => sheets.changeTransfer('y'), '[data-remove]'],
     ['goal', () => sheets.openGoal('g'), '[data-remove]'], ['trip', () => sheets.openTrip('t'), '[data-remove]'],
-    ['category', () => openCategory('food'), '[data-delete]'], ['entry', () => changeEntry(s.state.entries.at(-1).id), '[data-delete]'],
+    ['category', () => openCategory('fun'), '[data-delete]'], ['entry', () => changeEntry(s.state.entries.at(-1).id), '[data-delete]'],
   ]) {
     open();
     sheet().querySelector(press).click();
@@ -274,6 +274,14 @@ eq('deleting everything leaves no spare copy', [localStorage.getItem(DAMAGED), O
     undone[name] = [gone, now() === whole];
   }
   eq('deleting asks nothing, and undo puts everything back', undone, Object.fromEntries(Object.keys(undone).map((name) => [name, [true, true]])));
+  openCategory('food'); sheet().querySelector('[data-delete]').click();
+  const asked = [[...document.querySelectorAll('.sheet[open]')].length, now() === whole];
+  const drop = document.querySelector('.drop[open]');
+  drop.querySelector('[value="transport"]').click(); drop.querySelector('[type="submit"]').click();
+  const at = () => [s.state.entries.map((x) => x.category), s.state.repeats[0].category, !!s.category('food')];
+  eq('a category with entries asks where they go', [asked, at(), !!sheet()], [[2, true], [['transport', 'other', 'transport'], 'transport', false], false]);
+  tapUndo();
+  eq('and undo puts them back', now() === whole, true);
   sheets.openTrip('t'); sheet().querySelector('[data-remove]').click();
   s.commit((x) => { x.entries.push(entry({ note: 'added meanwhile' })); });
   tapUndo();
@@ -287,6 +295,48 @@ eq('deleting everything leaves no spare copy', [localStorage.getItem(DAMAGED), O
   const things = [{ name: 'Add an entry', more: 'new' }, { name: 'Budget and categories', more: 'limits' }, { name: 'Anu' }, { name: 'Jos\u00e9' }, { name: 'മീര' }, { name: 'New savings goal', more: 'add' }];
   eq('finds by the start of any word', ['an', 'bud cat', 'jose', 'മീ', 'limit', 'goal new', 'udget', 'add'].map((x) => pickFrom(things, x).map((y) => y.name)),
     [['Anu'], ['Budget and categories'], ['Jos\u00e9'], ['മീര'], ['Budget and categories'], ['New savings goal'], [], ['Add an entry', 'New savings goal']]);
+}
+
+// ---- categories and their icons ----
+{
+  const { ICON_GROUPS, CATEGORY_ICONS, IDEAS, iconFor } = await import(`${at}category-icons.js`);
+  const { icon } = await import(`${at}icons.js`);
+  const sheet = () => [...document.querySelectorAll('.sheet[open]')].at(-1);
+  const all = ICON_GROUPS.flatMap(([, icons]) => icons);
+  const words = all.flatMap((x) => x[2].split(' '));
+  eq('every icon has a drawing, a name and a place of its own', [new Set(CATEGORY_ICONS).size, new Set(all.map((x) => x[1])).size, all.filter(([id]) => id !== 'dots' && icon(id).includes('M6 12h.01M12 12h.01M18')).map((x) => x[0])], [all.length, all.length, []]);
+  eq('no word asks for two icons', words.filter((w, i) => words.indexOf(w) !== i), []);
+  eq('every idea has an icon', [...IDEAS.expense, ...IDEAS.income].filter((name) => !iconFor(name)), []);
+  eq('icons saved before there were groups are still there', ['food', 'cup', 'basket', 'bus', 'fuel', 'plane', 'bolt', 'phone', 'house', 'bag', 'heart', 'book', 'ticket', 'people', 'gift', 'work', 'wallet', 'percent', 'refund', 'dots'].filter((x) => !CATEGORY_ICONS.includes(x)), []);
+  eq('an icon from a name', ['Dog food', 'Wi-Fi', 'PETROL', 'Amma', 'Xyz', ''].map(iconFor), ['paw', 'wifi', 'fuel', 'person', null, null]);
+
+  reset({ entries: [entry({ category: 'fun' })] });
+  const type = (name) => { const box = sheet().querySelector('[name="name"]'); box.value = name; box.dispatchEvent(new Event('input', { bubbles: true })); };
+  const chosen = () => sheet().querySelector('[name="icon"]:checked').value;
+  openCategory(null, 'expense');
+  const seen = [chosen()];
+  type('Dog food'); seen.push(chosen());
+  sheet().querySelector('[value="star"]').click(); type('Petrol'); seen.push(chosen());
+  sheet().querySelector('[data-idea="Gym"]').click(); seen.push(chosen());
+  sheet().querySelector('[type="submit"]').click();
+  eq('the icon follows the name until one is picked', [seen, s.state.categories.at(-8).name, s.state.categories.at(-8).icon], [['tag', 'paw', 'star', 'gym'], 'Gym', 'gym']);
+
+  openCategories();
+  const rows = () => [...sheet().querySelectorAll('[data-change]')].map((x) => x.dataset.change);
+  const first = rows();
+  sheet().querySelector('[data-drop="rent"]').click();
+  const without = rows();
+  sheet().querySelector('[data-back]').click();
+  eq('the list deletes one with nothing in it, and puts it back in its place', [without, rows(), sheet().querySelector('[data-drop="other"]')], [first.filter((x) => x !== 'rent'), first, null]);
+  sheet().querySelector('[value="income"]').click();
+  eq('and shows income ones too', rows()[0], 'salary');
+  sheet().close();
+
+  changeEntry(s.state.entries[0].id);
+  s.commit((x) => { x.categories = x.categories.filter((c) => c.id !== 'fun'); x.entries[0].category = 'food'; });
+  document.dispatchEvent(new Event('data-changed'));
+  eq('an open entry follows its category when that is deleted', sheet().querySelector('[name="category"]:checked').value, 'food');
+  sheet().close();
 }
 
 // ---- every script is kept for use without internet, and fetched early ----

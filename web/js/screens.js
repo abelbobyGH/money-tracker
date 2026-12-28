@@ -409,14 +409,9 @@ export function budget() {
     </section>` : ''}
     <section>
       <h2>${limited.length ? 'No limit' : 'Spending categories'}</h2>
-      ${limited.length ? '' : '<p class="hint">Tap a category to give it a monthly limit, rename it or change its icon.</p>'}
+      ${limited.length ? '' : '<p class="hint">Tap a category to give it a monthly limit.</p>'}
       <ul class="rows">${open.map((c) => categoryRow(c, spentOn.get(c.id))).join('')}</ul>
-      <button type="button" class="button quiet" data-new-category="expense">New category</button>
-    </section>
-    <section>
-      <h2>Income categories</h2>
-      <ul class="rows">${categoriesOf('income').map((c) => categoryRow(c)).join('')}</ul>
-      <button type="button" class="button quiet" data-new-category="income">New income category</button>
+      <button type="button" class="button quiet" data-do="categories">Edit categories</button>
     </section>`;
 }
 
