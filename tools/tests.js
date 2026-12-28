@@ -218,6 +218,10 @@ eq('shown again', f.money(5000), '₹50');
 s.commit((x) => { x.hide = true; });
 const shownFile = JSON.stringify({ ...JSON.parse(s.backupText()), hide: false });
 eq('restoring keeps amounts hidden', s.readBackup(shownFile).state.hide, true);
+eq('vibration is on for older records', s.readBackup(JSON.stringify({ ...JSON.parse(s.backupText()), buzz: undefined })).state.buzz, true);
+s.commit((x) => { x.buzz = false; });
+eq('restoring keeps vibration off', s.readBackup(shownFile).state.buzz, false);
+s.commit((x) => { x.buzz = true; });
 eq('a backup and an export keep the real amounts', [JSON.parse(s.backupText()).entries[0].amount, s.csvText().includes('123.45')], [12345, true]);
 
 // ---- deleting everything ----

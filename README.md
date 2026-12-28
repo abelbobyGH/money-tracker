@@ -59,6 +59,8 @@ After changing any file, raise the number in `CACHE` in `web/sw.js`, or phones k
 | `web/fonts/` | Nunito, cut down by `tools/make_font.py` to Latin letters and weights 400 to 800, with its license (SIL Open Font License) |
 | `web/js/ui.js` | Bottom sheets, the message bar, undo, sharing, and the few questions asked |
 | `web/js/pull.js` | Pulling a sheet down to close it |
+| `web/js/buzz.js` | The light vibration on taps, on Android only. Settings has a switch for it |
+| `web/js/iphone.js` | Works around two iPhone faults: taps that never click, and a page left out of place after the keyboard closes. Other phones skip it |
 | `web/js/pages.js` | Moving between screens: the movement, going back, and where each screen was scrolled to |
 | `web/js/menu.js` | The menu that finds anything (Ctrl K or ⌘K, or the search button in More) and the keyboard shortcuts |
 | `web/js/icons.js` | Icons |
@@ -84,8 +86,9 @@ Deleting an icon or a payment method from the code is safe: older entries fall b
 ## Still to check on a real phone
 
 - Keyboard behaviour in the sheets, on both Android and iPhone.
+- How the light vibration on taps feels on Android.
 - Safe areas around the notch and home bar once installed.
-- The strip under the installed app on Android: it should be dark or light like the phone, not teal.
+- Buttons on an iPhone after typing a note and closing the keyboard, and while a message with Undo is showing. The fix was only tried in a simulation.
 - Pulling a sheet down, and the phone's back gesture with and without a sheet open, on both Android and iPhone.
 - A payment made by scanning the UPI QR code. The code reads back correctly, but no UPI app has scanned it.
 - Saving a locked backup through the share menu, on both Android and iPhone.

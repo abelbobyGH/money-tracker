@@ -1,5 +1,6 @@
 // Home, History, Insights, Budget and Settings, each returning HTML from the saved data.
 
+import { canBuzz } from './buzz.js';
 import {
   state, entriesIn, latest, sum, groupTotals, category, categoriesOf, person, trip, spentIn, spentUpTo, search,
 } from './store.js';
@@ -455,6 +456,10 @@ export function settings({ canInstall, installed, kept }) {
         <select id="currency">${CURRENCIES.map((c) => `<option value="${c.code}" ${c.code === state.currency ? 'selected' : ''}>${c.name}</option>`).join('')}</select>
         <small>Changes the symbol only. Amounts are not converted.</small></label>
     </section>
+    ${canBuzz() ? `<section>
+      <h2>Vibration</h2>
+      <label class="check"><input type="checkbox" id="buzz" ${state.buzz ? 'checked' : ''}><span>Vibrate lightly on taps</span></label>
+    </section>` : ''}
     <section>
       <h2>Share Kudukka</h2>
       <p class="hint">Sends a link to the app. Your own records are never included.</p>
