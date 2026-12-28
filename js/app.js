@@ -16,6 +16,9 @@ import { yearFacts, drawYear } from './year.js';
 import { stickerFile, speak, keepPack } from './mascots.js';
 import { changeLook, openLooks } from './looks.js';
 import { openTour, isNew } from './tour.js';
+import { streak, openStreak, MARKS } from './streak.js';
+import { openForecast } from './forecast.js';
+import { openStory } from './story.js';
 import { openMenu, openKeys, startKeys, keysHint } from './menu.js';
 import { startPages, goBack } from './pages.js';
 import { buzz, startBuzz } from './buzz.js';
@@ -288,6 +291,15 @@ const actions = {
   mode: (id) => changeLook('mode', id),
   looks: openLooks,
   tour: () => openTour(act, { installed: installed() }),
+  streak: openStreak,
+  forecast: openForecast,
+  story: (month) => openStory(month || shiftMonth(monthOf(today()), -1), hand),
+  'nothing-spent': () => {
+    const day = today();
+    if (!save((s) => { if (!s.days.includes(day)) s.days.push(day); })) return;
+    const { count } = streak();
+    toast(count > 1 ? `${count} days in a row` : 'Your streak has started', { label: 'Undo', run: () => save((s) => { s.days = s.days.filter((d) => d !== day); }) });
+  },
   day: (date) => { view.day = view.day === date ? '' : date; render(); main.querySelector(`[data-id="${date}"]`)?.focus({ preventScroll: true }); },
   'see-day': (date) => {
     Object.assign(view, { month: monthOf(date), category: '', query: '', scrollTo: `day-${date}` });
@@ -446,6 +458,17 @@ main.addEventListener('change', (e) => {
 // ---- the outside world ----
 
 document.addEventListener('data-changed', render);
+// Reaching 3, 7, 30, 100 or 365 days opens the streak, once whatever was open has closed.
+let lastRun = streak();
+let cheered = '';
+document.addEventListener('data-changed', () => {
+  const run = streak();
+  const reached = run.done && !lastRun.done && run.count === lastRun.count + 1 && MARKS.includes(run.count);
+  lastRun = run;
+  if (!reached || cheered === today()) return;
+  cheered = today();
+  setTimeout(() => { if (streak().done && !document.querySelector('dialog[open]')) openStreak(); }, 500);
+});
 document.fonts?.ready.then(() => { if (route().name === 'year') drawPicture(); }); // a picture keeps the font it was drawn with
 document.addEventListener('data-changed', () => protect(), { once: true });
 window.addEventListener('storage', (e) => {

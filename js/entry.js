@@ -14,6 +14,7 @@ import { openSplit, nameList } from './split.js';
 import { openTrip } from './sheets.js';
 import { resolveSplit, splitChoices } from './ledger.js';
 import { addDue, isRepeated, nextDate } from './repeat.js';
+import { keepDay } from './streak.js';
 
 // Holding erase: how long before it repeats, and how long between digits after that.
 const HOLD = 400;
@@ -315,7 +316,10 @@ function stopRepeat(rule, dialog) {
 
 function deleteEntry(existing, dialog) {
   dialog.close();
-  saveWithUndo((s) => { s.entries = s.entries.filter((e) => e.id !== existing.id); }, (s) => {
+  saveWithUndo((s) => {
+    s.entries = s.entries.filter((e) => e.id !== existing.id);
+    keepDay(s, existing);
+  }, (s) => {
     const entry = { ...existing };
     if (!category(entry.category)) entry.category = fallbackCategory(entry.kind);
     if (entry.trip && !trip(entry.trip)) delete entry.trip;
