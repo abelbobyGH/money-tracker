@@ -1,14 +1,15 @@
-/* What only the Coco theme has: the lettering, the brown card, and the stickers. */
+/* What only the Coco theme has: the lettering, the brown card and the evening by the sea.
+   Each rule is for the page itself and for the copy that fades away when the theme changes (js/looks.js). */
 
-html[data-theme="coco"] main { background: url("../art/ground.svg") top center / 100% auto repeat-y; }
-html[data-theme="coco"] body { --card: 0 0.375rem 1.25rem rgb(74 34 10 / 0.14); }
+:is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) { background: url("../art/ground.svg") top center / 100% auto repeat-y; }
+html[data-theme="coco"] body, .was[data-theme="coco"] { --card: 0 0.375rem 1.25rem rgb(74 34 10 / 0.14); }
 
-html[data-theme="coco"] .top { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--safe-top) + 0.75rem) 1.25rem 0; color: var(--heading); }
-html[data-theme="coco"] .lettering { display: block; height: 2.25rem; width: auto; }
-html[data-theme="coco"] .top .icon-button { background: var(--page); box-shadow: 0 0.125rem 0.5rem rgb(74 34 10 / 0.1); }
-html[data-theme="coco"] .top .icon-button:active { background: var(--wash); }
+:is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) .top { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--safe-top) + 0.75rem) 1.25rem 0; color: var(--heading); }
+:is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) .lettering { display: block; height: 2.25rem; width: auto; }
+:is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) .top .icon-button { background: var(--page); box-shadow: 0 0.125rem 0.5rem rgb(74 34 10 / 0.1); }
+:is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) .top .icon-button:active { background: var(--wash); }
 
-html[data-theme="coco"] .band {
+:is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) .band {
   margin: calc(var(--safe-top) + 0.75rem) 0.75rem 0;
   padding: 0.75rem 1.25rem 1.125rem;
   border-radius: 1.75rem;
@@ -18,10 +19,10 @@ html[data-theme="coco"] .band {
     var(--band);
   box-shadow: var(--card);
 }
-html[data-theme="coco"] .top + .band { margin-top: 0.75rem; }
-html[data-theme="coco"] .home::before { content: none; }
+:is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) .top + .band { margin-top: 0.75rem; }
+:is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) .home::before { content: none; }
 /* An evening by the sea behind Coco: palms, hills and a low sun, standing on the budget bar. */
-html[data-theme="coco"] .with-coco::before {
+:is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) .with-coco::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -30,21 +31,12 @@ html[data-theme="coco"] .with-coco::before {
   background: url("../art/evening.svg") bottom / 100% auto no-repeat;
 }
 
-/* The amount stays beside the sticker. */
-html[data-theme="coco"] .band .hero { --beside: 8.5rem; font-size: clamp(1.5rem, calc((100cqi - var(--beside)) / (var(--n, 9) * 0.6)), 2.75rem); }
-html[data-theme="coco"] .band .sticker { float: right; width: 7.5rem; height: auto; margin: 0 -0.5rem 0.25rem 0.5rem; }
-html[data-theme="coco"] .band .hello { float: right; width: 8.5rem; margin: -1.125rem -0.625rem -0.375rem 0; }
-html[data-theme="coco"] .band .hello .sticker { float: none; display: block; width: 100%; margin: 0; }
-/* A title with nothing under it sits beside its sticker. */
-html[data-theme="coco"] .band.short { display: grid; grid-template-columns: 1fr auto; align-items: center; padding-block: 0.625rem; }
-html[data-theme="coco"] .band.short .sticker { width: 6.75rem; margin: 0 -0.25rem 0 0; }
-html[data-theme="coco"] .band.short h1 { white-space: normal; }
+/* Coco stands in the card's corner, above the month. */
+:is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) .band .hello { width: 8.5rem; margin: -1.125rem -0.625rem -0.375rem 0; }
+:is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) .band .sticker { width: 7.5rem; height: auto; }
+:is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) .band .hello .sticker { width: 100%; }
+:is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) .band.short { padding-block: 0.625rem; }
+:is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) .band.short .sticker { width: 6.75rem; }
 
-html[data-theme="coco"] .scene { display: grid; place-items: center; margin-bottom: 0.875rem; padding: 1.25rem; border-radius: 1.125rem; background: var(--band); }
-html[data-theme="coco"] .scene .sticker { width: 10rem; height: auto; }
-html[data-theme="coco"] .about { display: flex; align-items: center; gap: 1rem; }
-html[data-theme="coco"] .about .sticker { flex: none; width: 4.5rem; height: auto; }
-html[data-theme="coco"] .about .hint { margin: 0; }
-
-html[data-theme="coco"] nav .add { width: 4rem; height: 4rem; border-radius: 50%; corner-shape: round; background: var(--button); color: var(--on-button); box-shadow: 0 0.25rem 0.75rem rgb(74 34 10 / 0.3); translate: 0 -0.75rem; }
-html[data-theme="coco"] nav .add::after { right: -0.75rem; top: -0.625rem; }
+:is(html[data-theme="coco"] body > nav, .was[data-theme="coco"] nav) .add { width: 4rem; height: 4rem; border-radius: 50%; corner-shape: round; background: var(--button); color: var(--on-button); box-shadow: 0 0.25rem 0.75rem rgb(74 34 10 / 0.3); translate: 0 -0.75rem; }
+:is(html[data-theme="coco"] body > nav, .was[data-theme="coco"] nav) .add::after { right: -0.75rem; top: -0.625rem; }

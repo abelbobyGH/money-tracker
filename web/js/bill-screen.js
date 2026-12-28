@@ -13,7 +13,7 @@ import { readPhoto, stopReading } from './scan.js';
 import { saveEntry, changeEntry } from './entry.js';
 import { guessCategory } from './parse.js';
 import { nameList } from './split.js';
-import { isCoco, sticker } from './coco.js';
+import { sticker } from './mascots.js';
 import { backTop, amountLabel } from './screens.js';
 
 const blank = () => ({ place: '', date: null, items: [], charges: [], total: null, people: ['me'], others: [], text: '', payer: 'me', read: false });
@@ -104,7 +104,7 @@ export function billScreen() {
 }
 
 const startScreen = () => `
-  <header class="band ${isCoco() ? 'short' : ''}">${backTop('Split a bill', '#/friends')}${sticker('list')}</header>
+  <header class="band short">${backTop('Split a bill', '#/friends')}${sticker('list')}</header>
   <section>
     <p class="hint">Take a picture of the bill and say who had what. Everyone’s share is worked out for you, with tax and service charge included.</p>
     <div class="stack">

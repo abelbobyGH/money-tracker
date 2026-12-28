@@ -9,13 +9,14 @@ import { esc } from './ui.js';
 import { owedBy, expected, goalProgress } from './ledger.js';
 import { nextDate, monthlyCost } from './repeat.js';
 import { yearFacts } from './year.js';
-import { THEMES, MODES } from './themes.js';
-import { isCoco, sticker, nap } from './coco.js';
+import { THEMES } from './themes.js';
+import { modeChoice } from './looks.js';
+import { sticker, nap } from './mascots.js';
 import { view, percent, shareOf, entryRow, repeatRow, backTop, peek, amountLabel } from './screens.js';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-// A header with only a title. In the Coco theme its sticker sits beside it.
-const titleBand = (title, name) => `<header class="band ${isCoco() ? 'short' : ''}">${backTop(title, '#/more')}${sticker(name)}</header>`;
+// A header with only a title, and a sticker beside it.
+const titleBand = (title, name) => `<header class="band short">${backTop(title, '#/more')}${sticker(name)}</header>`;
 const pencil = (action, id, label) => `<button type="button" class="icon-button" data-do="${action}" data-id="${id}" aria-label="${label}">${icon('pencil')}</button>`;
 
 // ---- More ----
@@ -53,16 +54,14 @@ export function themeScreen() {
   const card = ({ id, name, about }) => `<label class="theme ${id === 'coco' ? 'wide' : ''}">
     <input type="radio" name="theme" value="${id}" ${id === state.theme ? 'checked' : ''}>
     <span class="theme-card">
-      <img src="art/place-${id}.webp" alt="" decoding="sync" style="--blur:var(--blur-${id})">
+      <img src="art/place-${id}.webp" alt="" decoding="sync" style="--blur:var(--blur-${id})">${id === 'coco' ? '' : sticker('hug', id)}
       <span class="theme-name"><b>${name}</b>${icon('check')}<small>${about}</small></span>
     </span></label>`;
   return `
     <header class="band">${backTop('Theme', '#/more')}</header>
     <section class="bare"><fieldset class="themes"><legend class="sr">Color theme</legend>${THEMES.map(card).join('')}</fieldset></section>
     <section class="bare"><h2>Light or dark</h2>
-      <fieldset class="segments thirds"><legend class="sr">Light or dark</legend>
-        ${MODES.map(([id, name]) => `<label><input type="radio" name="mode" value="${id}" ${id === state.mode ? 'checked' : ''}><span>${name}</span></label>`).join('')}
-      </fieldset></section>`;
+      ${modeChoice('mode')}</section>`;
 }
 
 // ---- Repeating entries ----

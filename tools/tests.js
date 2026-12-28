@@ -17,6 +17,7 @@ const sheets = await import(`${at}sheets.js`);
 const { openCategory } = await import(`${at}category.js`);
 const { changeEntry, addRepeat } = await import(`${at}entry.js`);
 const { pickFrom } = await import(`${at}menu.js`);
+const { THEMES } = await import(`${at}themes.js`);
 
 const lines = [];
 let failed = 0;
@@ -310,7 +311,21 @@ eq('deleting everything leaves no spare copy', [localStorage.getItem(DAMAGED), O
   const pictures = [...worker.match(/PICTURE_FILES = \[(.*?)\];/s)[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
   const hex = async (bytes) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
   const marks = await Promise.all(pictures.map(async (file) => file + await hex(await (await fetch(`../web/${file}`)).arrayBuffer())));
-  eq('changed pictures reach phones', [worker.match(/money-tracker-pictures-(\d+)/)[1], (await hex(new TextEncoder().encode(marks.join('')))).slice(0, 16)], ['1', 'ea5cf78016d66976']);
+  eq('changed pictures reach phones', [worker.match(/money-tracker-pictures-(\d+)/)[1], (await hex(new TextEncoder().encode(marks.join('')))).slice(0, 16)], ['1', 'dac1ddf5b268dbaf']);
+  // The stickers that come with a theme: the same, with STICKERS.
+  const { pack, sticker } = await import(`${at}mascots.js`);
+  const lazy = THEMES.filter((x) => x.id !== 'coco').flatMap((x) => pack(x.id));
+  const stamps = await Promise.all(lazy.map(async (file) => file + await hex(await (await fetch(`../web/${file}`)).arrayBuffer())));
+  eq('changed stickers reach phones', [worker.match(/money-tracker-stickers-(\d+)/)[1], (await hex(new TextEncoder().encode(stamps.join('')))).slice(0, 16)], ['1', 'f93f463def359c02']);
+  eq('every theme is ready to be picked without internet', THEMES.filter((x) => !pictures.includes(pack(x.id)[0])), []);
+  const wrong = await Promise.all(THEMES.flatMap((x) => pack(x.id).map(async (file) => {
+    const image = new Image();
+    image.src = `../web/${file}`;
+    await image.decode();
+    const size = sticker(file.match(/(\w+)\.webp/)[1], x.id).match(/width="(\d+)" height="(\d+)"/).slice(1).map(Number);
+    return size[0] === image.naturalWidth && size[1] === image.naturalHeight ? '' : file;
+  })));
+  eq('stickers have the sizes the app expects', wrong.filter(Boolean), []);
   eq('no script is fetched late, or for nothing', [[...used].filter((x) => x !== 'app.js' && !early.includes(x)), early.filter((x) => !used.has(x))], [[], []]);
 }
 

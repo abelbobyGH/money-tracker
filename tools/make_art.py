@@ -1,5 +1,6 @@
 """Cuts the Coco stickers out of art/stickers.webp, makes the app icons from the first one,
-and cuts the pictures for the theme screen out of art/places.webp.
+cuts the other themes' mascots out of art/mascot-<theme>.webp and art/mascots.webp, and the pictures
+for the theme screen out of art/places.webp.
 
 Run from the project folder: python tools/make_art.py
 Needs OpenCV, NumPy and Pillow.
@@ -40,6 +41,17 @@ PLACES = {
     "wayanad": ((446, 996, 818, 1177), 760),
 }
 ROUND = 36  # the top corners are rounded on the sheet by a little less than this
+
+
+# The other mascots come on one sheet each, nine poses in the same order, and once more all together.
+POSES = ["hug", "fetch", "sleep", "chart", "save", "list", "rich", "worried", "leap"]
+MASCOTS = {  # theme: its box on the sheet with all of them
+    "backwater": (560, 616, 945, 952),
+    "varkala": (75, 620, 470, 955),
+    "thrissur": (85, 112, 465, 462),
+    "wayanad": (580, 102, 940, 470),
+}
+LARGER = 1.6  # saved this much larger than drawn, for sharp screens
 
 
 def peak(values, labels, count):
@@ -110,6 +122,75 @@ def cut(name: str) -> Image.Image:
     return art.crop(art.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox())
 
 
+def lift(rgb: Image.Image, scenery: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """The mascots on `rgb`, UP times larger, and how solid each pixel is."""
+    big = np.asarray(rgb.resize((rgb.width * UP, rgb.height * UP), Image.LANCZOS))
+    big = cv2.bilateralFilter(big, 9, 16, 5)
+    ground = np.median(big[: 8 * UP].reshape(-1, 3), 0)
+    red = big[..., 0].astype(np.float32)
+    # Every sticker has a cream edge, which has far more red than the green around it. A sea or a pond
+    # has no such edge, so with scenery go by how far the color is from the green.
+    empty = np.abs(big.astype(np.int16) - ground).max(2) < 34 if scenery else red < (ground[0] + 242) / 2
+    count, spots = cv2.connectedComponents(empty.astype(np.uint8), connectivity=4)
+    around = np.unique(np.concatenate([spots[0], spots[-1], spots[:, 0], spots[:, -1]]))
+    solid = 1 - np.isin(spots, around[around > 0]).astype(np.uint8)
+    # Gaps between legs show the ground too.
+    like = (np.abs(big.astype(np.int16) - ground).max(2) < 22).astype(np.uint8) & solid
+    like = cv2.morphologyEx(like, cv2.MORPH_OPEN, np.ones((UP * 2 + 1, UP * 2 + 1), np.uint8))
+    count, gaps, info, _ = cv2.connectedComponentsWithStats(like)
+    for n in range(1, count):
+        if info[n, cv2.CC_STAT_AREA] < 20 * UP * UP:
+            continue
+        # Out to the cream edge around the gap.
+        gap = cv2.dilate((gaps == n).astype(np.uint8), np.ones((UP * 3 + 1, UP * 3 + 1), np.uint8))
+        solid[(gap == 1) & empty] = 0
+    count, pieces, info, _ = cv2.connectedComponentsWithStats(solid)
+    small = info[:, cv2.CC_STAT_AREA] < 22 * UP * UP
+    solid[small[pieces]] = 0
+
+    # Edge pixels are part sticker, part ground. Take their color from just inside.
+    inner = cv2.erode(solid, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (UP + 1, UP + 1)))
+    _, near = cv2.distanceTransformWithLabels(1 - inner, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+    ys, xs = np.nonzero(inner)
+    table = np.zeros((near.max() + 1, 3), np.uint8)
+    table[near[ys, xs]] = big[ys, xs]
+    alpha = cv2.GaussianBlur(solid.astype(np.float32), (0, 0), UP * 0.4)
+    return np.dstack([np.where(inner[..., None] == 1, big, table[near]), (alpha * 255).astype(np.uint8)]).astype(np.uint8), solid
+
+
+def mascot(theme: str) -> str:
+    sheet, solid = lift(Image.open(HERE / "art" / f"mascot-{theme}.webp").convert("RGB"))
+    side = sheet.shape[0]
+    # Sort the pieces into the nine squares, by where their middle is. Marks beside a pose go with it.
+    count, pieces, _, middles = cv2.connectedComponentsWithStats(solid)
+    square = np.clip((middles * 3 // side).astype(int), 0, 2)
+    square = square[:, 1] * 3 + square[:, 0]
+    square[0] = -1
+    # Pixels just outside a piece, where it fades out, belong to it as well.
+    _, near = cv2.distanceTransformWithLabels(1 - solid, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+    ys, xs = np.nonzero(solid)
+    owner = np.zeros(near.max() + 1, int)
+    owner[near[ys, xs]] = square[pieces[ys, xs]]
+    owner = owner[near]
+    done = {}
+    for n, pose in enumerate(POSES):
+        one = sheet.copy()
+        one[owner != n, 3] = 0
+        done[pose] = Image.fromarray(one, "RGBA")
+    done["tile"] = Image.fromarray(lift(Image.open(HERE / "art" / "mascots.webp").convert("RGB").crop(MASCOTS[theme]), scenery=True)[0], "RGBA")
+    (WEB / "art" / theme).mkdir(exist_ok=True)
+    sizes, total = [], 0
+    for pose, art in done.items():
+        art = art.crop(art.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox())
+        scale = (1 if pose == "tile" else LARGER) / UP
+        art = art.resize((round(art.width * scale), round(art.height * scale)), Image.LANCZOS)
+        out = WEB / "art" / theme / f"{pose}.webp"
+        art.save(out, quality=84, method=6)
+        total += out.stat().st_size
+        sizes.append(f"{pose}: [{art.width}, {art.height}]")
+    return f"  {theme}: {{ {', '.join(sizes)} }}, // {total // 1024} KB"
+
+
 def icon(art: Image.Image, size: int, room: float) -> Image.Image:
     """The sticker on green, filling `room` of the square."""
     big = 2048
@@ -162,4 +243,5 @@ if __name__ == "__main__":
     (WEB / "art").mkdir(exist_ok=True)
     with ProcessPoolExecutor(4) as pool:
         print(*pool.map(make, STICKERS), *pool.map(place, PLACES), sep="\n")
+        print("\nFor js/coco.js:", *pool.map(mascot, MASCOTS), sep="\n")
     print("\nFor css/themes.css:", *map(blurred, PLACES), sep="\n")

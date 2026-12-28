@@ -3,9 +3,9 @@
 
 export const THEMES = [
   { id: 'coco', name: 'Coco', about: 'Liver and tan. Coco the dachshund comes too.' },
-  { id: 'backwater', name: 'Backwater', about: 'Deep teal and gold' },
-  { id: 'varkala', name: 'Varkala', about: 'Ocean blue and sand' },
-  { id: 'thrissur', name: 'Thrissur', about: 'Royal maroon and gold' },
-  { id: 'wayanad', name: 'Wayanad', about: 'Leaf green and mist' },
+  { id: 'backwater', name: 'Backwater', about: 'Deep teal and gold, with the duck' },
+  { id: 'varkala', name: 'Varkala', about: 'Ocean blue and sand, with the crab' },
+  { id: 'thrissur', name: 'Thrissur', about: 'Maroon and gold, with the elephant' },
+  { id: 'wayanad', name: 'Wayanad', about: 'Leaf green and mist, with the deer' },
 ];
 export const MODES = [['auto', 'Match phone'], ['light', 'Light'], ['dark', 'Dark']];

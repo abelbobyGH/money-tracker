@@ -48,7 +48,7 @@ export function yearFacts(year) {
   return { year, total, received: sum(all, 'income'), count: all.length, months, facts };
 }
 
-export function drawYear(canvas, { year, total, count, months, facts }, withAmounts, coco) {
+export function drawYear(canvas, { year, total, count, months, facts }, withAmounts, sticker) {
   const FONT = getComputedStyle(document.body).fontFamily;
   const [W, H, M] = [1080, 1350, 90];
   Object.assign(canvas, { width: W, height: H });
@@ -62,11 +62,15 @@ export function drawYear(canvas, { year, total, count, months, facts }, withAmou
   // The picture wears the theme in use.
   const css = getComputedStyle(document.documentElement);
   const [band, soft, mark] = ['--band', '--on-band-soft', '--mark'].map((name) => css.getPropertyValue(name).trim());
-  const beside = coco ? W - 2 * M - 270 : W - 2 * M;
+  const beside = sticker ? W - 2 * M - 270 : W - 2 * M;
   c.fillStyle = band;
   c.fillRect(0, 0, W, H);
   write(`My ${year} in spending`, M, 160, { size: 68, weight: 700, max: beside });
-  if (coco) c.drawImage(coco, W - M - 252, 44, 262, 262 * coco.naturalHeight / coco.naturalWidth);
+  if (sticker) {
+    const scale = Math.min(262 / sticker.naturalWidth, 240 / sticker.naturalHeight);
+    const [wide, tall] = [sticker.naturalWidth * scale, sticker.naturalHeight * scale];
+    c.drawImage(sticker, W - M + 10 - wide, 44, wide, tall);
+  }
   write(withAmounts ? `${money(total)} spent, ${count} entries` : `${count} entries`, M, 222, { size: 36, color: soft, max: beside });
 
   const shown = facts.slice(0, 6);
