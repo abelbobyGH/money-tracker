@@ -104,6 +104,7 @@ export function home() {
           <h2>Start with today</h2>
           <p>Add the last thing you paid for. It takes an amount and a category.</p>
           <button type="button" class="button" data-add>Add an entry</button>
+          ${run.done ? '' : '<button type="button" class="button quiet" data-do="nothing-spent">Nothing spent today</button>'}
           <button type="button" class="button quiet" data-do="tour">Take the tour</button>
         </div>`}
     </section>
