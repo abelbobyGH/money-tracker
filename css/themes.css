@@ -2,9 +2,18 @@
    data-theme and data-dark on the page. Backwater is the default. Text on every surface
    has a contrast of at least 4.5.
 
+   --place-shows is how strongly the picture on the home screen shows.
    --status, if there is one, colors the phone's status bar; otherwise it takes --band.
    --place is the picture at the top of the home screen: file, position / width. --place-blur stands in
    for it while it loads. */
+
+/* These can change gradually, which the theme sheet uses. */
+@property --page { syntax: "<color>"; inherits: true; initial-value: #808080; }
+@property --wash { syntax: "<color>"; inherits: true; initial-value: #808080; }
+@property --raised { syntax: "<color>"; inherits: true; initial-value: #808080; }
+@property --ink { syntax: "<color>"; inherits: true; initial-value: #808080; }
+@property --soft { syntax: "<color>"; inherits: true; initial-value: #808080; }
+@property --bar { syntax: "<color>"; inherits: true; initial-value: #808080; }
 
 :root {
   /* What each picture looks like very blurred, shown until it has loaded. tools/make_art.py prints these. */
@@ -13,7 +22,12 @@
   --blur-thrissur: radial-gradient(75% 50% at 0% 5%, #984235, #98423500), radial-gradient(75% 50% at 0% 37%, #b7713d, #b7713d00), radial-gradient(75% 50% at 0% 65%, #794929, #79492900), radial-gradient(75% 50% at 0% 95%, #5f341f, #5f341f00), radial-gradient(75% 50% at 100% 5%, #974334, #97433400), radial-gradient(75% 50% at 100% 37%, #a65736, #a6573600), radial-gradient(75% 50% at 100% 65%, #67351e, #67351e00), radial-gradient(75% 50% at 100% 95%, #894824, #89482400), linear-gradient(#ac4f3c, #c67442, #a7653c, #824829);
   --blur-wayanad: radial-gradient(75% 50% at 0% 5%, #a1b7c6, #a1b7c600), radial-gradient(75% 50% at 0% 37%, #6a8a83, #6a8a8300), radial-gradient(75% 50% at 0% 65%, #4d6e41, #4d6e4100), radial-gradient(75% 50% at 0% 95%, #2d4d24, #2d4d2400), radial-gradient(75% 50% at 100% 5%, #bfc3bb, #bfc3bb00), radial-gradient(75% 50% at 100% 37%, #4d6d55, #4d6d5500), radial-gradient(75% 50% at 100% 65%, #7c683f, #7c683f00), radial-gradient(75% 50% at 100% 95%, #445e21, #445e2100), linear-gradient(#d1d1cd, #839f9e, #496945, #5a6f25);
   --blur-coco: radial-gradient(75% 50% at 0% 5%, #5c2915, #5c291500), radial-gradient(75% 50% at 0% 37%, #6a321c, #6a321c00), radial-gradient(75% 50% at 0% 65%, #6d331b, #6d331b00), radial-gradient(75% 50% at 0% 95%, #8e5a24, #8e5a2400), radial-gradient(75% 50% at 100% 5%, #642e19, #642e1900), radial-gradient(75% 50% at 100% 37%, #944d2a, #944d2a00), radial-gradient(75% 50% at 100% 65%, #ab5a2d, #ab5a2d00), radial-gradient(75% 50% at 100% 95%, #582a11, #582a1100), linear-gradient(#65301a, #844c31, #8b5330, #8c582a);
+}
 
+:root, [data-theme] { --place-shows: 1; }
+[data-dark] { --place-shows: 0.72; }
+
+:root, [data-theme="backwater"] {
   --page: #fff8ec;
   --wash: #f3e6cd;
   --raised: #fffdf8;
@@ -194,7 +208,7 @@
   --edge: #94745a;
   --foot-left: url("../art/foot-thrissur-left.svg");
   --foot-right: url("../art/foot-thrissur-right.svg");
-  --place: url("../art/place-thrissur.webp") 1.75rem 40% / 20.5rem;
+  --place: url("../art/place-thrissur.webp") 100% 55% / 25rem;
   --place-blur: var(--blur-thrissur);
 }
 [data-dark][data-theme="thrissur"] {

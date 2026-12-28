@@ -13,7 +13,8 @@ import { esc } from './ui.js';
 import { billsLeft, comingUp } from './repeat.js';
 import { calendar } from './calendar.js';
 import { parseLine } from './parse.js';
-import { isCoco, cocoSvg, sticker, nap, lettering } from './coco.js';
+import { isCoco, cocoSvg, lettering } from './coco.js';
+import { sticker, nap, mascotName } from './mascots.js';
 
 // What the person is looking at. Not saved.
 export const view = { month: monthOf(today()), query: '', category: '', day: '', line: '', year: '', yearAmounts: false, statement: null, cocoAt: null, find: false, shown: 0 };
@@ -63,11 +64,13 @@ export function home() {
     .filter((c) => c.spent >= c.limit * 0.8)
     .sort((a, b) => b.spent / b.limit - a.spent / a.limit);
 
-  const settingsLink = `<a class="icon-button" href="#/settings" aria-label="Settings">${icon('sliders')}</a>`;
+  const tools = `<div class="band-tools">
+    <button type="button" class="icon-button" data-do="looks" aria-label="Change theme" aria-haspopup="dialog">${icon('palette')}</button>
+    <a class="icon-button" href="#/settings" aria-label="Settings">${icon('sliders')}</a></div>`;
   return `
-    ${isCoco() ? `<div class="top">${lettering()}${settingsLink}</div>` : ''}
+    ${isCoco() ? `<div class="top">${lettering()}${tools}</div>` : ''}
     <header class="band home">
-      ${isCoco() ? `${hello()}${monthJump(month)}` : `<div class="band-top">${monthJump(month)}${settingsLink}</div>`}
+      ${isCoco() ? `${hello()}${monthJump(month)}` : `<div class="band-top">${monthJump(month)}${tools}</div>${hello()}`}
       ${state.budget ? budgetHero(month, spent) : `
         ${amountLabel('Spent so far')}
         <p class="hero">${money(spent)}</p>
@@ -97,20 +100,22 @@ export function home() {
     ${backupNudge()}`;
 }
 
-// How Coco feels about the month so far.
+// How the theme's animal feels about the month so far.
 function mood() {
   if (!state.entries.length) return 'asleep';
   const aside = billsLeft().reduce((n, b) => n + b.rule.amount, 0);
   return state.budget && spentIn(now()) + aside > state.budget ? 'worried' : 'happy';
 }
 
-// Coco with the pot. In sunglasses if the month ends within the budget.
-function hello() {
+// With the pot. In sunglasses if the month ends within the budget.
+export function homePose() {
   const feels = mood();
   const last = dayOf(today()) === daysIn(now());
-  const name = feels === 'asleep' && !state.budget ? 'sleep' : feels === 'happy' && state.budget && last ? 'rich' : 'hug';
-  return `<button type="button" class="hello" data-do="coco" data-id="${feels}" aria-label="Coco the dachshund">${sticker(name)}</button>`;
+  // Coco also lies asleep on the budget bar, once there is one.
+  if (feels === 'asleep') return isCoco() && state.budget ? 'hug' : 'sleep';
+  return feels === 'worried' ? 'worried' : state.budget && last ? 'rich' : 'hug';
 }
+const hello = () => `<button type="button" class="hello" data-do="pet" data-id="${mood()}" aria-label="${mascotName()}">${sticker(homePose())}</button>`;
 
 // The month's name, which opens a list of earlier months.
 function monthJump(month) {
@@ -128,7 +133,7 @@ function coco(at) {
   const from = view.cocoAt ?? at;
   view.cocoAt = at;
   return `<button type="button" class="coco ${feels} ${Math.abs(from - at) > 0.002 ? 'walking' : ''}" style="--from:${from};--at:${at}"
-    data-do="coco" data-id="${feels}" aria-label="Coco on the budget bar">${cocoSvg(feels)}</button>`;
+    data-do="pet" data-id="${feels}" aria-label="Coco on the budget bar">${cocoSvg(feels)}</button>`;
 }
 
 // Typing "chai 20 cash" is the fastest way to add something.

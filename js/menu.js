@@ -26,7 +26,7 @@ const PAGES = [
   ['balances', 'wallet', 'Cash and bank', 'balance money'],
   ['import', 'load', 'Import a bank statement', 'csv upload'],
   ['year', 'star', 'Year in review', 'share picture'],
-  ['theme', 'palette', 'Theme', 'colors dark light look coco'],
+  ['theme', 'palette', 'Theme', 'colors dark light look coco duck crab elephant deer mascot'],
   ['settings', 'sliders', 'Settings', 'backup restore currency install share delete vibration haptic'],
 ];
 // What app.js calls it, icon, name, other words and its key. The first ones show before anything is typed.

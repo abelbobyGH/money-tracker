@@ -13,7 +13,8 @@ import { addDue } from './repeat.js';
 import { parseLine } from './parse.js';
 import { readStatement, addRows } from './statement.js';
 import { yearFacts, drawYear } from './year.js';
-import { isCoco } from './coco.js';
+import { stickerFile, speak, keepPack } from './mascots.js';
+import { changeLook, openLooks } from './looks.js';
 import { openMenu, openKeys, startKeys, keysHint } from './menu.js';
 import { startPages, goBack } from './pages.js';
 import { buzz, startBuzz } from './buzz.js';
@@ -199,20 +200,23 @@ function exportCsv() {
   else hand(csvText(), `kudukka-${today()}.csv`, 'text/csv');
 }
 
-let pictureCoco = null; // the sticker in the year picture, once it has loaded
+let pictureSticker = null; // the theme's sticker in the year picture, once it has loaded
 
 function drawPicture() {
   const canvas = document.getElementById('year-picture');
   const facts = canvas && yearFacts(view.year || today().slice(0, 4));
   if (!facts) return;
-  drawYear(canvas, facts, view.yearAmounts && !state.hide, isCoco() ? pictureCoco : null);
-  if (!isCoco() || pictureCoco) return;
+  const file = stickerFile('rich');
+  const loaded = pictureSticker?.getAttribute('src') === file;
+  drawYear(canvas, facts, view.yearAmounts && !state.hide, loaded ? pictureSticker : null);
+  if (loaded) return;
   const image = new Image();
   image.onload = () => {
-    pictureCoco = image;
+    if (file !== stickerFile('rich')) return; // the theme has changed meanwhile
+    pictureSticker = image;
     drawPicture();
   };
-  image.src = 'art/rich.webp';
+  image.src = file;
 }
 
 // ---- one-line add ----
@@ -279,8 +283,9 @@ const actions = {
     url: HOME_PAGE,
     copied: 'Link copied. Paste it into a message.',
   }),
-  theme: (id) => save((s) => { s.theme = id; }),
-  mode: (id) => save((s) => { s.mode = id; }),
+  theme: (id) => changeLook('theme', id),
+  mode: (id) => changeLook('mode', id),
+  looks: openLooks,
   day: (date) => { view.day = view.day === date ? '' : date; render(); main.querySelector(`[data-id="${date}"]`)?.focus({ preventScroll: true }); },
   'see-day': (date) => {
     Object.assign(view, { month: monthOf(date), category: '', query: '', scrollTo: `day-${date}` });
@@ -330,15 +335,11 @@ const actions = {
     main.querySelector('[data-do="peek"]')?.focus({ preventScroll: true });
     if (state.hide) toast('Amounts are hidden. Tap the eye to show them.');
   },
-  coco: (mood, el) => {
+  pet: (mood, el) => {
     el.classList.remove('petted');
-    void el.offsetWidth; // so a second tap starts the wag again
+    void el.offsetWidth; // so a second tap starts the hop or wag again
     el.classList.add('petted');
-    toast({
-      asleep: 'Coco is asleep. Add an entry to wake Coco up.',
-      worried: 'Coco is worried. This month is going over budget.',
-      happy: state.budget ? 'Woof! You are within your budget.' : 'Woof! Set a budget and Coco will walk along it.',
-    }[mood]);
+    toast(speak(mood));
   },
   'share-year': () => {
     const canvas = document.getElementById('year-picture');
@@ -418,10 +419,7 @@ main.addEventListener('change', (e) => {
     location.hash = '#/insights';
   }
   const { name: field, value } = e.target;
-  if (field === 'theme' || field === 'mode') {
-    save((s) => { s[field] = value; });
-    main.querySelector(`[name="${field}"]:checked`).focus({ preventScroll: true });
-  }
+  if (field === 'theme' || field === 'mode') changeLook(field, value);
   if (e.target.id === 'currency') save((s) => { s.currency = e.target.value; });
   if (e.target.id === 'buzz') {
     save((s) => { s.buzz = e.target.checked; });
@@ -514,6 +512,7 @@ if ('serviceWorker' in navigator) {
   workers.addEventListener('controllerchange', () => {
     if (updating) toast('A new version of Kudukka is ready.', { label: 'Use it', run: () => location.reload() });
     updating = true;
+    keepPack();
   });
   workers.register('sw.js').then((app) => {
     document.addEventListener('visibilitychange', () => {
@@ -525,6 +524,7 @@ if ('serviceWorker' in navigator) {
 }
 
 startBuzz();
+setTimeout(keepPack, 3000); // once the screen is up
 bringUpToDate();
 startPages({ draw: go, depthOf });
 protect({ ask: installed() && state.entries.length > 0 });
