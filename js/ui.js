@@ -2,6 +2,7 @@
 
 import { commit } from './store.js';
 import { pullToClose } from './pull.js';
+import { startIphone, typing } from './iphone.js';
 
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ENTITIES[c]);
@@ -98,11 +99,12 @@ export function openSheet(html, { label, className = '', keep = false }) {
   dialog.innerHTML = html;
   dialog.addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) { dialog.close(); return; }
-    if (e.target !== dialog || e.detail > 1) return; // the second tap of a double tap that opened it
+    if (e.target !== dialog || e.timeStamp - opened < 350) return; // the second tap of a double tap that opened it
     const { top, bottom, left, right } = dialog.getBoundingClientRect();
     if (e.clientY < top || e.clientY > bottom || e.clientX < left || e.clientX > right) leave(dialog);
   });
   dialog.addEventListener('cancel', (e) => { if (e.target === dialog) dialog.leaving = true; });
+  let opened = performance.now();
   let last = null; // where the person was typing
   dialog.addEventListener('focusin', (e) => { last = e.target; });
   let before = '';
@@ -117,6 +119,7 @@ export function openSheet(html, { label, className = '', keep = false }) {
       label: 'Open again',
       run: () => {
         document.body.append(dialog);
+        opened = performance.now();
         dialog.showModal();
         last?.focus();
       },
@@ -144,11 +147,13 @@ export function ask({ title, body, yes, no = 'Cancel', danger = false }) {
 
 // iPhones draw the keyboard over the page, so sheets are lifted by its height.
 const viewport = window.visualViewport;
+let lift = () => {};
 if (viewport) {
-  const lift = () => {
+  lift = () => {
     const covered = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-    document.documentElement.style.setProperty('--keyboard', `${viewport.scale > 1.01 ? 0 : Math.round(covered)}px`);
+    document.documentElement.style.setProperty('--keyboard', `${viewport.scale > 1.01 || !typing() ? 0 : Math.round(covered)}px`);
   };
   viewport.addEventListener('resize', lift);
   viewport.addEventListener('scroll', lift);
 }
+startIphone(lift);

@@ -16,6 +16,7 @@ import { yearFacts, drawYear } from './year.js';
 import { isCoco } from './coco.js';
 import { openMenu, openKeys, startKeys, keysHint } from './menu.js';
 import { startPages, goBack } from './pages.js';
+import { buzz, startBuzz } from './buzz.js';
 import { billScreen, billDrawn, billActions, billInput, billChange, addBillPerson } from './bill-screen.js';
 
 const { view } = screens;
@@ -420,6 +421,11 @@ main.addEventListener('change', (e) => {
     main.querySelector(`[name="${field}"]:checked`).focus({ preventScroll: true });
   }
   if (e.target.id === 'currency') save((s) => { s.currency = e.target.value; });
+  if (e.target.id === 'buzz') {
+    save((s) => { s.buzz = e.target.checked; });
+    document.getElementById('buzz').focus({ preventScroll: true });
+    buzz(); // so turning it on shows what it feels like
+  }
   if (e.target.id === 'restore-file') restore(e.target);
   if (e.target.id === 'statement-file') openStatement(e.target);
   if (e.target.id === 'year-amounts') { view.yearAmounts = e.target.checked; drawPicture(); }
@@ -516,6 +522,7 @@ if ('serviceWorker' in navigator) {
   }).catch(() => {}); // the app still works, but only with internet
 }
 
+startBuzz();
 bringUpToDate();
 startPages({ draw: go, depthOf });
 protect({ ask: installed() && state.entries.length > 0 });

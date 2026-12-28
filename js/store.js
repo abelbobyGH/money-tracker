@@ -16,6 +16,7 @@ const starter = () => ({
   theme: 'backwater',
   mode: 'auto', // light, dark, or whatever the phone uses
   hide: false, // whether amounts are covered on screen
+  buzz: true, // whether the phone gives a light vibration on taps
   currency: 'INR',
   budget: null,
   lastMethod: 'UPI',
@@ -88,6 +89,7 @@ function clean(raw) {
   if (THEMES.some((t) => t.id === raw.theme)) state.theme = raw.theme;
   if (MODES.some(([id]) => id === raw.mode)) state.mode = raw.mode;
   state.hide = raw.hide === true;
+  state.buzz = raw.buzz !== false;
   if (CURRENCIES.some((c) => c.code === raw.currency)) state.currency = raw.currency;
   if (isAmount(raw.budget)) state.budget = raw.budget;
   if (METHODS.includes(raw.lastMethod)) state.lastMethod = raw.lastMethod;
@@ -295,7 +297,7 @@ export function readBackup(fileText) {
     throw new Error('That file is not a Kudukka backup. Your records have not changed.');
   }
   // Backups from before themes keep the colors in use now. Hidden amounts always stay hidden.
-  return { ...clean({ theme: state.theme, mode: state.mode, ...raw, hide: state.hide }), saved: isRealDate(raw.saved) ? raw.saved : null };
+  return { ...clean({ theme: state.theme, mode: state.mode, ...raw, hide: state.hide, buzz: state.buzz }), saved: isRealDate(raw.saved) ? raw.saved : null };
 }
 
 export const replaceAll = (next) => commit((s) => {
