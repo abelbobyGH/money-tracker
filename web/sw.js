@@ -24,6 +24,7 @@ const FILES = [
   'js/bill.js',
   'js/buzz.js',
   'js/calendar.js',
+  'js/category-icons.js',
   'js/category.js',
   'js/coco.js',
   'js/entry.js',

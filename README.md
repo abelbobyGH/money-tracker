@@ -63,7 +63,8 @@ After changing any file, raise the number in `CACHE` in `web/sw.js`, or phones k
 | `web/js/more.js` | The other screens behind More |
 | `web/js/sheets.js`, `web/js/split.js`, `web/js/fields.js` | Smaller sheets (including the backup ones), the split sheet, and their form fields |
 | `web/js/entry.js` | The sheet for adding or changing an entry |
-| `web/js/category.js` | The category and monthly budget sheets |
+| `web/js/category.js` | The list of categories, the sheets for making, changing and deleting one, and the monthly budget |
+| `web/js/category-icons.js` | The icons a category can have, in groups, with the words that pick each one by itself, and the ready-made ideas. To add an icon, add a line. Never rename or remove one, because saved categories use its name |
 | `web/fonts/` | Nunito, cut down by `tools/make_font.py` to Latin letters and weights 400 to 800, with its license (SIL Open Font License) |
 | `web/js/ui.js` | Bottom sheets, the message bar, undo, sharing, and the few questions asked |
 | `web/js/pull.js` | Pulling a sheet down to close it |
@@ -71,7 +72,7 @@ After changing any file, raise the number in `CACHE` in `web/sw.js`, or phones k
 | `web/js/iphone.js` | Works around iPhone faults: taps that never click, a page left out of place after the keyboard closes, a typing cursor drawn too low, and sheets cut off or pushed off the top. Other phones skip it |
 | `web/js/pages.js` | Moving between screens: the movement, going back, and where each screen was scrolled to |
 | `web/js/menu.js` | The menu that finds anything (Ctrl K or ⌘K, or the search button in More) and the keyboard shortcuts |
-| `web/js/icons.js` | Icons |
+| `web/js/icons.js` | The app's other icons |
 | `web/js/app.js` | Navigation, taps, files and install |
 | `web/sw.js` | Offline support. Add new files to its list, and new scripts to the `modulepreload` list in `web/index.html` too. The checks fail if a script is missing from either |
 | `tools/tests.html` | Checks the sums, dates, one-line add, statements, backups and bills. `tools/tests-bill.js` has the ones for bills, and `tools/bills/` four photos of made-up bills |
