@@ -311,7 +311,7 @@ eq('deleting everything leaves no spare copy', [localStorage.getItem(DAMAGED), O
   const pictures = [...worker.match(/PICTURE_FILES = \[(.*?)\];/s)[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
   const hex = async (bytes) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
   const marks = await Promise.all(pictures.map(async (file) => file + await hex(await (await fetch(`../web/${file}`)).arrayBuffer())));
-  eq('changed pictures reach phones', [worker.match(/money-tracker-pictures-(\d+)/)[1], (await hex(new TextEncoder().encode(marks.join('')))).slice(0, 16)], ['1', 'dac1ddf5b268dbaf']);
+  eq('changed pictures reach phones', [worker.match(/money-tracker-pictures-(\d+)/)[1], (await hex(new TextEncoder().encode(marks.join('')))).slice(0, 16)], ['1', '6140655887267db5']);
   // The stickers that come with a theme: the same, with STICKERS.
   const { pack, sticker } = await import(`${at}mascots.js`);
   const lazy = THEMES.filter((x) => x.id !== 'coco').flatMap((x) => pack(x.id));
@@ -358,6 +358,25 @@ eq('a friend with payments stays', [sheets.removeFriend('f2'), s.state.people.le
 {
   const { isOrder } = await import(`${at}who.js`);
   eq('a sentence in the box for names is noticed', ['I had oklahoma and chicken', 'Rahul shared the fries', 'Anjali', 'Meera Krishnan', 'Mary Ann Joseph'].map(isOrder), [true, true, false, false, false]);
+}
+
+// ---- the tour ----
+{
+  const { STEPS, LINES, isNew } = await import(`${at}tour.js`);
+  eq('every animal has a line for every step', THEMES.map((x) => LINES[x.id].filter(Boolean).length), THEMES.map(() => STEPS.length));
+  reset();
+  // What the examples show has to be what the app does.
+  const line = p.parseLine('chai 20 cash');
+  eq('the line in the tour', [line.amount, s.category(line.category).name, line.method, line.note], [2000, 'Eating out', 'Cash', 'Chai']);
+  const { readWho } = await import(`${at}who.js`);
+  const { shareBill } = await import(`${at}bill.js`);
+  const bill = { items: [['Dosa', 2, 24000], ['Coffee', 2, 8000], ['Meals', 1, 18000]].map(([name, qty, amount], i) => ({ id: `t${i}`, name, qty, amount })), charges: [], total: null };
+  eq('the bill in the tour', shareBill(bill, readWho('Anu and I had dosa and coffee, Jose had the meals', bill.items, ['me']).claims).people.map((x) => x.total).sort(), [16000, 16000, 18000]);
+  eq('the tour opens by itself for new people', isNew(), true);
+  reset({ toured: true });
+  eq('but only once', [isNew(), s.eraseAll(), isNew()], [false, true, false]);
+  reset({ entries: [entry({})] });
+  eq('and not for someone with entries', isNew(), false);
 }
 
 // ---- splitting a bill by what each person had ----

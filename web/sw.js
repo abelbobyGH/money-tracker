@@ -2,7 +2,7 @@
 // fetched and replaced as one set, so an update never mixes old and new files.
 // After changing any file, raise the number in CACHE.
 
-const CACHE = 'money-tracker-18';
+const CACHE = 'money-tracker-19';
 // Pictures, icons and the font: most of the download, and they rarely change, so they are kept
 // from one version to the next. Raise this number too if one of them changes. The checks notice.
 const PICTURES = 'money-tracker-pictures-1';
@@ -35,6 +35,7 @@ const FILES = [
   'js/lock.js',
   'js/look.js',
   'js/looks.js',
+  'js/logo.js',
   'js/mascots.js',
   'js/menu.js',
   'js/more.js',
@@ -51,6 +52,7 @@ const FILES = [
   'js/statement.js',
   'js/store.js',
   'js/themes.js',
+  'js/tour.js',
   'js/ui.js',
   'js/who.js',
   'js/year.js',
@@ -75,6 +77,7 @@ const PICTURE_FILES = [
   'art/hug.webp',
   'art/leap.webp',
   'art/list.webp',
+  'art/logo.webp',
   'art/place-backwater.webp',
   'art/place-coco.webp',
   'art/place-thrissur.webp',

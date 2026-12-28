@@ -51,7 +51,9 @@ After changing any file, raise the number in `CACHE` in `web/sw.js`, or phones k
 | `web/js/look.js` | Puts the chosen colors on the page before anything is drawn |
 | `web/js/looks.js` | The theme sheet behind the button on Home, and the smooth change from one theme to the next |
 | `web/js/mascots.js`, `web/art/` | Each theme's animal: its stickers, and what it says. `web/art/` also has the picture (`place-`) and corner art (`foot-`) of every theme |
-| `web/js/coco.js`, `web/css/coco.css` | What only the Coco theme has: Coco on the budget bar, the lettering and the card |
+| `web/js/tour.js` | The tour of the app, shown by the theme's animal: its steps, what each animal says, and the made-up examples. It opens by itself the first time |
+| `web/js/coco.js`, `web/css/coco.css` | What only the Coco theme has: Coco on the budget bar and the card |
+| `web/js/logo.js` | The Kudukka logo at the top of the home screen: the pot (`web/art/logo.webp`) and the name |
 | `web/js/format.js` | Money and dates as text |
 | `web/js/screens.js` | Home, History, Insights, Budget and Settings |
 | `web/js/more.js` | The other screens behind More |
@@ -74,7 +76,7 @@ After changing any file, raise the number in `CACHE` in `web/sw.js`, or phones k
 | `tools/art/`, `tools/make_art.py` | The original artwork, and the script that cuts it into the stickers, theme pictures and app icons (needs OpenCV, NumPy and Pillow) |
 
 The app was first called Money Tracker. The repository, web address, saved data and backup files keep `money-tracker` inside, because changing any of them would cut people off from their records.
-To add a theme, give it a name in `themes.js`, a light and a dark set of colors in `themes.css`, a `place-` picture and two `foot-` drawings in `web/art/`, and an animal: a sheet of nine poses, `tools/art/mascot-<theme>.webp`, which `tools/make_art.py` cuts into stickers and measures for `mascots.js`. List the new files in `sw.js`, and copy the theme's `--blur-` line from `tools/make_art.py`, which stands in for the picture while it loads.
+To add a theme, give it a name in `themes.js`, a light and a dark set of colors in `themes.css`, a `place-` picture and two `foot-` drawings in `web/art/`, and an animal: a sheet of nine poses, `tools/art/mascot-<theme>.webp`, which `tools/make_art.py` cuts into stickers and measures for `mascots.js`. Give it lines for the tour in `tour.js`. List the new files in `sw.js`, and copy the theme's `--blur-` line from `tools/make_art.py`, which stands in for the picture while it loads.
 Leave `theme_color` out of the manifest. Android paints the strip under an installed app with it, one fixed color for every theme. Without it, the strip follows the phone's light or dark setting. The top bar takes its color from the page, in `look.js`.
 Show amounts with `money()`, which respects the eye. `realMoney()` is only for text a friend receives and for amounts being typed.
 Delete at once with `saveWithUndo()` and let people take it back, instead of asking first. Only replacing or deleting everything asks.

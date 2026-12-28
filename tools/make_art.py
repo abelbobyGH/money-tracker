@@ -1,6 +1,6 @@
 """Cuts the Coco stickers out of art/stickers.webp, makes the app icons from the first one,
 cuts the other themes' mascots out of art/mascot-<theme>.webp and art/mascots.webp, and the pictures
-for the theme screen out of art/places.webp.
+for the theme screen out of art/places.webp. The pot for the corner of Home comes from art/logo.webp.
 
 Run from the project folder: python tools/make_art.py
 Needs OpenCV, NumPy and Pillow.
@@ -191,6 +191,16 @@ def mascot(theme: str) -> str:
     return f"  {theme}: {{ {', '.join(sizes)} }}, // {total // 1024} KB"
 
 
+def logo() -> str:
+    """The pot from the logo. Its name is drawn in js/logo.js, so that it takes each theme's color."""
+    art = Image.fromarray(lift(Image.open(HERE / "art" / "logo.webp").convert("RGB").crop((300, 90, 724, 756)))[0], "RGBA")
+    art = art.crop(art.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox())
+    art = art.resize((round(art.width * 208 / art.height), 208), Image.LANCZOS)
+    out = WEB / "art" / "logo.webp"
+    art.save(out, quality=88, method=6)
+    return f"logo {art.width}x{art.height}, {out.stat().st_size // 1024} KB"
+
+
 def icon(art: Image.Image, size: int, room: float) -> Image.Image:
     """The sticker on green, filling `room` of the square."""
     big = 2048
@@ -241,6 +251,7 @@ def make(name: str) -> str:
 
 if __name__ == "__main__":
     (WEB / "art").mkdir(exist_ok=True)
+    print(logo())
     with ProcessPoolExecutor(4) as pool:
         print(*pool.map(make, STICKERS), *pool.map(place, PLACES), sep="\n")
         print("\nFor js/coco.js:", *pool.map(mascot, MASCOTS), sep="\n")

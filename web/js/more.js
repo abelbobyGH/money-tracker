@@ -11,7 +11,7 @@ import { nextDate, monthlyCost } from './repeat.js';
 import { yearFacts } from './year.js';
 import { THEMES } from './themes.js';
 import { modeChoice } from './looks.js';
-import { sticker, nap } from './mascots.js';
+import { sticker, nap, mascotName } from './mascots.js';
 import { view, percent, shareOf, entryRow, repeatRow, backTop, peek, amountLabel } from './screens.js';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -34,6 +34,8 @@ export function more() {
   return `
     <header class="band"><div class="band-top"><h1 tabindex="-1">More</h1><span class="band-tools"><button type="button" class="icon-button" data-do="menu" aria-label="Find anything">${icon('search')}</button>${peek()}</span></div></header>
     <section><ul class="rows">
+      <li><button type="button" class="row" data-do="tour"><span class="tile">${icon('guide')}</span>
+        <span class="row-text"><b>Take the tour</b><small>${mascotName()} shows you around</small></span>${icon('right')}</button></li>
       ${link('#/budget', 'gauge', 'Budget and categories', state.budget ? `${money(state.budget)} a month` : 'Set a monthly budget and limits')}
       ${link('#/repeats', 'repeat', 'Repeating entries', state.repeats.length ? `${plural(state.repeats.length, 'entry', 'entries')}, about ${money(monthlyCost())} a month` : 'Rent, recharges and subscriptions')}
       ${link('#/friends', 'people', 'Friends', toYou || byYou ? [toYou && `${money(toYou)} owed to you`, byYou && `you owe ${money(byYou)}`].filter(Boolean).join(', ') : 'Split bills and settle up')}

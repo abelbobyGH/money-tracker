@@ -43,6 +43,7 @@ const DEEDS = () => [
   ['count', 'bank', 'Check my bank balance', '', '', 'bank'],
   ['transfer', 'wallet', 'Took out cash', 'atm withdraw', '', 'cash'],
   ['transfer', 'bank', 'Paid in cash', 'deposit', '', 'bank'],
+  ['tour', 'guide', 'Take the tour', 'help tutorial guide how learn show around features'],
   ['export', 'load', 'Export for Excel or Sheets', 'csv spreadsheet'],
   ['share-app', 'people', 'Share Kudukka', 'send link app friend invite'],
   ...THEMES.filter((t) => t.id !== state.theme).map((t) => ['theme', 'palette', `${t.name} theme`, 'color look', '', t.id]),
