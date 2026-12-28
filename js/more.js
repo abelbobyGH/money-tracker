@@ -36,7 +36,9 @@ export function more() {
     <section><ul class="rows">
       <li><button type="button" class="row" data-do="tour"><span class="tile">${icon('guide')}</span>
         <span class="row-text"><b>Take the tour</b><small>${mascotName()} shows you around</small></span>${icon('right')}</button></li>
-      ${link('#/budget', 'gauge', 'Budget and categories', state.budget ? `${money(state.budget)} a month` : 'Set a monthly budget and limits')}
+      ${link('#/budget', 'gauge', 'Budget', state.budget ? `${money(state.budget)} a month` : 'Set a monthly budget and limits')}
+      <li><button type="button" class="row" data-do="categories"><span class="tile">${icon('tag')}</span>
+        <span class="row-text"><b>Categories</b><small>Add, rename, delete and pick icons</small></span>${icon('right')}</button></li>
       ${link('#/repeats', 'repeat', 'Repeating entries', state.repeats.length ? `${plural(state.repeats.length, 'entry', 'entries')}, about ${money(monthlyCost())} a month` : 'Rent, recharges and subscriptions')}
       ${link('#/friends', 'people', 'Friends', toYou || byYou ? [toYou && `${money(toYou)} owed to you`, byYou && `you owe ${money(byYou)}`].filter(Boolean).join(', ') : 'Split bills and settle up')}
       ${link('#/bill', 'receipt', 'Split a bill', state.bill ? 'Carry on with the one you started' : 'From a photo, by what each person had')}

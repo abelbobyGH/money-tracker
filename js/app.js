@@ -5,7 +5,7 @@ import { setCurrency, setHidden, money, today, monthOf, shiftMonth, dayInText } 
 import { icon } from './icons.js';
 import { save, ask, share, toast, changed } from './ui.js';
 import { addEntry, changeEntry, changeRepeat, addRepeat, saveEntry } from './entry.js';
-import { openCategory, openBudget } from './category.js';
+import { openCategory, openCategories, openBudget } from './category.js';
 import * as sheets from './sheets.js';
 import * as screens from './screens.js';
 import * as extra from './more.js';
@@ -305,6 +305,8 @@ const actions = {
     Object.assign(view, { month: monthOf(date), category: '', query: '', scrollTo: `day-${date}` });
     location.hash = '#/history';
   },
+  categories: () => openCategories(),
+  'new-category': () => openCategory(null, 'expense'),
   'new-repeat': addRepeat,
   repeat: changeRepeat,
   'new-person': () => sheets.openPerson(null),
@@ -371,7 +373,6 @@ document.addEventListener('click', async (e) => {
   else if (d.entry) changeEntry(d.entry);
   else if ('budget' in d) openBudget();
   else if (d.category) openCategory(d.category);
-  else if (d.newCategory) openCategory(null, d.newCategory);
   else if (d.month) setMonth(shiftMonth(view.month, Number(d.month)));
   else if (d.goMonth) setMonth(d.goMonth);
   else if (d.showCategory) {

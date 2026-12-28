@@ -1,6 +1,10 @@
-// One-colour line icons on a 24-unit grid.
+// One-colour line icons on a 24-unit grid. The ones only categories use are in category-icons.js.
+
+import { DRAWINGS } from './category-icons.js';
 
 const PATHS = {
+  ...DRAWINGS,
+
   // interface
   home: '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>',
   list: '<path d="M4 6h16M4 12h16M4 18h10"/>',
@@ -53,11 +57,6 @@ const PATHS = {
   percent: '<path d="M6 18L18 6"/><circle cx="7.500" cy="7.500" r="2"/><circle cx="16.500" cy="16.500" r="2"/>',
   dots: '<path d="M6 12h.01M12 12h.01M18 12h.01"/>',
 };
-
-export const CATEGORY_ICONS = [
-  'food', 'cup', 'basket', 'bus', 'fuel', 'plane', 'bolt', 'phone', 'house', 'bag', 'heart',
-  'book', 'ticket', 'people', 'gift', 'work', 'wallet', 'percent', 'refund', 'dots',
-];
 
 export const icon = (name) =>
   `<svg class="icon icon-${name}" viewBox="0 0 24 24" aria-hidden="true">${PATHS[name] || PATHS.dots}</svg>`;
