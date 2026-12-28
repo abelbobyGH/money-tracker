@@ -454,6 +454,14 @@ eq('a friend with payments stays', [sheets.removeFriend('f2'), s.state.people.le
   eq('a backup keeps those days', s.readBackup(s.backupText()).state.days, [ago(1)]);
   eq('damaged days are left out', s.readBackup(JSON.stringify({ app: 'money-tracker', entries: [], days: ['2026-02-31', 5, t, t], story: 'x' })).state.days, [t]);
   eq('the best run in a month', bestIn(f.monthOf(t)) >= 1, true);
+  const { openStreak } = await import(`${at}streak.js`);
+  reset({ entries: [made(ago(1))] });
+  openStreak();
+  document.querySelector('.streak [data-nothing]').click();
+  eq('nothing spent today can be tapped in the streak', [streak().count, streak().done, !!document.querySelector('.sheet[open]')], [2, true, false]);
+  openStreak();
+  eq('and is not offered once today is in', !!document.querySelector('.streak[open] [data-nothing]'), false);
+  document.querySelector('.streak[open]').close();
   reset();
   eq('no entries, no streak', [streak().count, streak().best], [0, 0]);
 }
@@ -466,8 +474,8 @@ eq('a friend with payments stays', [sheets.removeFriend('f2'), s.state.people.le
     globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [RealDate.now() + shift])); } static now() { return RealDate.now() + shift; } };
   };
   try {
-    const { forecast, roughly } = await import(`${at}forecast.js`);
-    const { storyFacts, cards, hasStory, lines: said } = await import(`${at}story.js`);
+    const { forecast, roughly, waiting, forecastCard, openForecast } = await import(`${at}forecast.js`);
+    const { storyFacts, cards, hasStory, storyText, openStory, lines: said } = await import(`${at}story.js`);
     const spend = (from, to, amount) => [...Array(to - from + 1).keys()].map((i) => entry({ date: `2026-11-${String(from + i).padStart(2, '0')}`, amount }));
     travel('2026-11-10');
     const plain = spend(1, 10, 50000);
@@ -480,9 +488,27 @@ eq('a friend with payments stays', [sheets.removeFriend('f2'), s.state.people.le
     eq('bills to come are added once', [forecast().bills, forecast().total], [100000, 1600000]);
     reset({ entries: spend(1, 9, 50000) });
     eq('a day with nothing bought yet is still to come, and no budget is needed', [forecast().pace, forecast().rest, forecast().gap], [50000, 21, null]);
+    travel('2026-11-28');
+    reset({ entries: spend(26, 28, 50000) });
+    eq('someone who began this week has the pace of this week', [forecast().pace, forecast().rest, forecast().total], [50000, 2, 250000]);
+    reset({ entries: [...spend(27, 28, 50000), entry({ date: '2026-10-20' })] });
+    eq('it says how many days it waits for', [forecast(), waiting().when, waiting().have], [null, 'Ready after 1 more day with spending', 2]);
+    eq('and shows on Home while it waits', forecastCard().includes('See why'), true);
+    eq('the story says when it comes', storyText(), 'November’s comes on 1 December');
+    for (const [open, label] of [[openForecast, 'Month-end forecast'], [() => openStory('2026-10'), 'Monthly story']]) {
+      open();
+      eq(`${label} opens before it is ready`, document.querySelector('.sheet[open]')?.getAttribute('aria-label'), label);
+      document.querySelector('.sheet[open]').close();
+    }
+    travel('2026-11-29');
+    reset({ entries: spend(29, 29, 50000) });
+    eq('it promises nothing the month has no days left for', [waiting().when, waiting().have], ['It starts on 5 December', null]);
+    travel('2026-11-30');
+    reset({ entries: spend(1, 30, 50000) });
+    eq('nor on the last day', [forecast(), waiting().when], [null, 'It starts on 5 December']);
     travel('2026-11-04');
     reset({ entries: spend(1, 4, 50000) });
-    eq('too early to tell', forecast(), null);
+    eq('too early to tell', [forecast(), waiting().when], [null, 'It starts on 5 November']);
     eq('round amounts', [roughly(184300), roughly(43700), roughly(120)], [180000, 44000, 1000]);
 
     travel('2026-12-03');

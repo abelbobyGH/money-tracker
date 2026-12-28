@@ -16,7 +16,7 @@ import { yearFacts, drawYear } from './year.js';
 import { stickerFile, speak, keepPack } from './mascots.js';
 import { changeLook, openLooks } from './looks.js';
 import { openTour, isNew } from './tour.js';
-import { streak, openStreak, MARKS } from './streak.js';
+import { streak, openStreak, nothingSpent, MARKS } from './streak.js';
 import { openForecast } from './forecast.js';
 import { openStory } from './story.js';
 import { openMenu, openKeys, startKeys, keysHint } from './menu.js';
@@ -294,12 +294,7 @@ const actions = {
   streak: openStreak,
   forecast: openForecast,
   story: (month) => openStory(month || shiftMonth(monthOf(today()), -1), hand),
-  'nothing-spent': () => {
-    const day = today();
-    if (!save((s) => { if (!s.days.includes(day)) s.days.push(day); })) return;
-    const { count } = streak();
-    toast(count > 1 ? `${count} days in a row` : 'Your streak has started', { label: 'Undo', run: () => save((s) => { s.days = s.days.filter((d) => d !== day); }) });
-  },
+  'nothing-spent': nothingSpent,
   day: (date) => { view.day = view.day === date ? '' : date; render(); main.querySelector(`[data-id="${date}"]`)?.focus({ preventScroll: true }); },
   'see-day': (date) => {
     Object.assign(view, { month: monthOf(date), category: '', query: '', scrollTo: `day-${date}` });

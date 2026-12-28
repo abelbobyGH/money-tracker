@@ -8,14 +8,16 @@ import { esc, openSheet } from './ui.js';
 import { sticker } from './mascots.js';
 
 const FROM = 5; // the first day of the month on which there is enough to go by
+const LEAST = 3; // days with everyday spending
 const middle = (list) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
 
 // Spending that goes on day after day. Leaves out what repeats by itself, and one-off big things such
 // as rent: over four times a usual day, unless the category has three or more of them.
+const bought = (entries) => entries.filter((e) => e.kind === 'expense' && e.date <= today() && !isRepeated(e));
 function everyday(entries) {
-  const own = entries.filter((e) => e.kind === 'expense' && e.date <= today() && !isRepeated(e));
+  const own = bought(entries);
   const days = groupTotals(own, 'date');
-  if (days.length < 3) return null;
+  if (days.length < LEAST) return null;
   const big = 4 * middle(days.map((d) => d.amount));
   const often = (id) => own.filter((e) => e.category === id && e.amount > big).length > 2;
   return own.filter((e) => e.amount <= big || often(e.category));
@@ -29,7 +31,9 @@ export function forecast() {
   if (!usual) return null;
   // Today counts as over once something was bought.
   const over = usual.some((e) => e.date === today()) ? day : day - 1;
-  const pace = Math.round(sum(usual, 'expense') / over / 100) * 100;
+  // Someone who began partway through this month was not spending nothing before that.
+  const began = state.entries.some((e) => monthOf(e.date) < month) ? 1 : Math.min(...usual.map((e) => dayOf(e.date)));
+  const pace = Math.round(sum(usual, 'expense') / (over - began + 1) / 100) * 100;
   const spent = spentIn(month);
   const bills = billsLeft().reduce((n, b) => n + b.rule.amount, 0);
   const rest = days - over;
@@ -47,13 +51,34 @@ export const roughly = (amount) => {
 const close = ({ gap }) => Math.abs(gap) < state.budget * 0.02;
 const endOf = ({ days, month }) => `${days} ${monthName(month).split(' ')[0]}`;
 
-export function forecastCard() {
+// Why there is no forecast yet: when it comes, and how many of the days it needs there are.
+export function waiting() {
+  const month = monthOf(today());
+  const day = dayOf(today());
+  const days = groupTotals(bought(entriesIn(month)), 'date');
+  const have = days.length;
+  const more = LEAST - have;
+  const soonest = day + more - (days.some((d) => d.id === today()) ? 0 : 1);
+  if (day < FROM || Math.max(day, soonest) >= daysIn(month)) { // no use on the last day
+    const next = day < FROM ? month : shiftMonth(month, 1);
+    return { when: `It starts on ${FROM} ${monthName(next).split(' ')[0]}`, have: null };
+  }
+  return { when: `Ready after ${more} more ${more === 1 ? 'day' : 'days'} with spending`, have };
+}
+
+const headingText = (f) => (f.gap === null ? `Heading for ${money(roughly(f.total))}`
+  : close(f) ? 'Heading right on budget' : `Heading ${money(roughly(Math.abs(f.gap)))} ${f.gap > 0 ? 'over' : 'under'}`);
+export const forecastText = () => {
   const f = forecast();
-  if (!f) return '';
-  const title = f.gap === null ? `Heading for ${money(roughly(f.total))}`
-    : close(f) ? 'Heading right on budget' : `Heading ${money(roughly(Math.abs(f.gap)))} ${f.gap > 0 ? 'over' : 'under'}`;
+  return f ? headingText(f) : waiting().when;
+};
+
+export function forecastCard() {
+  if (!state.entries.length) return '';
+  const f = forecast();
+  const [title, under] = f ? [headingText(f), `At this pace, by ${endOf(f)}`] : ['Month-end forecast', waiting().when];
   return `<section class="bare"><button type="button" class="forecast-card" data-do="forecast" aria-haspopup="dialog">
-    <span><b>${title}</b><small>At this pace, by ${endOf(f)}</small></span><span class="see">See why</span></button></section>`;
+    <span><b>${title}</b><small>${under}</small></span><span class="see">See why</span></button></section>`;
 }
 
 // Categories ahead of the average of up to three months before, by this same day.
@@ -72,8 +97,17 @@ function ahead(month) {
 
 export function openForecast() {
   const f = forecast();
-  if (!f) return;
   const line = (name, amount, look = '') => `<li class="sum-line ${look}"><span>${name}</span><b>${amount}</b></li>`;
+  if (!f) {
+    const { when, have } = waiting();
+    openSheet(`
+      <div class="forecast-top"><div><p>Month-end forecast</p><h2 tabindex="-1" autofocus>${when}</h2></div>${sticker('chart')}</div>
+      ${have === null ? '' : `<ul class="forecast-sum">${line('Days with spending this month', `${have} of ${LEAST}`)}</ul>`}
+      <p class="hint">${have === null ? 'It needs a few days of a month to go by before it can say anything about the rest.' : 'A day or two says too little about your usual pace, so it waits for a third. Entries that repeat by themselves don’t count.'}</p>
+      <p>Then this shows what you are likely to spend by the end of the month, why, and how much a day keeps you on budget.</p>
+      <button type="button" class="button wide" data-close>Close</button>`, { label: 'Month-end forecast', className: 'forecast' });
+    return;
+  }
   const { title, rows } = ahead(f.month);
   const goingOver = f.gap !== null && f.gap > 0 && !close(f);
   const headline = f.gap === null ? `About ${money(roughly(f.total))} in all` : close(f) ? 'Right on budget'

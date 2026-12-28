@@ -1164,6 +1164,8 @@ li.sum-line + li.sum-line { border-top: 1px solid var(--line); }
 .forecast ul + h3 { margin-top: 1rem; }
 :is(.streak, .forecast) h2:focus { outline: none; }
 .streak > .button, .forecast > .button { margin-top: 0.75rem; }
+.streak > .hint { margin: 0.5rem 0 0; }
+.forecast > p + p { margin-top: 0.625rem; }
 
 .forecast-top { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .forecast-top p { color: var(--soft); }

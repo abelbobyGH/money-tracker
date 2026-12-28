@@ -15,7 +15,11 @@ const LEAST = 5; // entries, for a story worth telling
 const daysText = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
 const nameOf = (month) => monthName(month).split(' ')[0];
 
-export const hasStory = (month) => month < monthOf(today()) && entriesIn(month).filter((e) => e.kind === 'expense').length >= LEAST;
+const countIn = (month) => entriesIn(month).filter((e) => e.kind === 'expense').length;
+export const hasStory = (month) => month < monthOf(today()) && countIn(month) >= LEAST;
+const lastMonth = () => shiftMonth(monthOf(today()), -1);
+const comes = () => `${nameOf(monthOf(today()))}’s comes on 1 ${nameOf(shiftMonth(monthOf(today()), 1))}`;
+export const storyText = () => (hasStory(lastMonth()) ? `${nameOf(lastMonth())}’s is ready to watch` : comes());
 
 // A name in the middle of a sentence. "EMI" stays as it is.
 const inText = (name) => (/^.\p{Lu}/u.test(name) ? name : name[0].toLowerCase() + name.slice(1));
@@ -96,16 +100,30 @@ export function cards(f) {
 
 // On Home, until it has been opened.
 export function storyCard() {
-  const month = shiftMonth(monthOf(today()), -1);
+  const month = lastMonth();
   if (state.story >= month || !hasStory(month)) return '';
   const count = 5 + (spentIn(shiftMonth(month, -1)) > 0 ? 1 : 0);
   return `<section class="bare"><button type="button" class="story-card" data-do="story" data-id="${month}" aria-haspopup="dialog">
     <span><b>${nameOf(month)}’s story is ready</b><small>${count} cards, about a minute</small><span class="see">Watch it</span></span>${sticker('chart')}</button></section>`;
 }
 
+// Before there is a month to tell about.
+function openWaiting() {
+  const have = countIn(monthOf(today()));
+  openSheet(`
+    <div class="forecast-top"><div><p>Monthly story</p><h2 tabindex="-1" autofocus>${comes()}</h2></div>${sticker('chart')}</div>
+    <ul class="forecast-sum">${line([`Things you spent on in ${nameOf(monthOf(today()))}`, have < LEAST ? `${have} of ${LEAST}` : String(have)])}</ul>
+    <p>Each month ends with a few cards: where your money went, your biggest day, and a last one to share that has no amounts on it.</p>
+    <p class="hint">${have < LEAST ? `It needs at least ${LEAST}, so there is something to tell.` : 'There is enough for a story already.'} Home tells you when it is ready.</p>
+    <button type="button" class="button wide" data-close>Close</button>`, { label: 'Monthly story', className: 'forecast' });
+}
+
 // `share` hands a picture to the phone's share menu.
 export function openStory(month, share) {
-  if (!hasStory(month)) return;
+  if (!hasStory(month)) {
+    openWaiting();
+    return;
+  }
   const facts = storyFacts(month);
   const all = cards(facts);
   let at = 0;

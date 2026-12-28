@@ -5,6 +5,9 @@ import {
 } from './store.js';
 import { money, today, monthName, dayLabel, dayInText, isRealDate } from './format.js';
 import { icon } from './icons.js';
+import { streak, streakText } from './streak.js';
+import { forecastText } from './forecast.js';
+import { storyText } from './story.js';
 import { esc } from './ui.js';
 import { owedBy, expected, goalProgress } from './ledger.js';
 import { nextDate, monthlyCost } from './repeat.js';
@@ -31,8 +34,17 @@ export function more() {
   const link = (href, name, title, under) => `<li><a class="row" href="${href}">
     <span class="tile">${icon(name)}</span>
     <span class="row-text"><b>${title}</b><small>${under}</small></span>${icon('right')}</a></li>`;
+  const deed = (what, name, title, under) => `<li><button type="button" class="row" data-do="${what}" aria-haspopup="dialog">
+    <span class="tile">${icon(name)}</span>
+    <span class="row-text"><b>${title}</b><small>${under}</small></span>${icon('right')}</button></li>`;
   return `
     <header class="band"><div class="band-top"><h1 tabindex="-1">More</h1><span class="band-tools"><button type="button" class="icon-button" data-do="menu" aria-label="Find anything">${icon('search')}</button>${peek()}</span></div></header>
+    <section><h2>How you are doing</h2><ul class="rows">
+      ${deed('streak', 'check', 'Streak', streakText(streak()))}
+      ${deed('forecast', 'chart', 'Month-end forecast', forecastText())}
+      ${deed('story', 'play', 'Monthly story', storyText())}
+      ${link('#/year', 'star', 'Year in review', `Your ${today().slice(0, 4)} so far`)}
+    </ul></section>
     <section><ul class="rows">
       <li><button type="button" class="row" data-do="tour"><span class="tile">${icon('guide')}</span>
         <span class="row-text"><b>Take the tour</b><small>${mascotName()} shows you around</small></span>${icon('right')}</button></li>
@@ -46,7 +58,6 @@ export function more() {
       ${link('#/trips', 'plane', 'Trips and events', state.trips.length ? plural(state.trips.length, 'trip or event', 'trips and events') : 'See what a trip cost in total')}
       ${link('#/balances', 'wallet', 'Cash and bank', cash === null && bank === null ? 'Check nothing is missing' : [cash !== null && `${money(cash)} cash`, bank !== null && `${money(bank)} in bank`].filter(Boolean).join(', '))}
       ${link('#/import', 'load', 'Import a bank statement', 'Add what you missed from a CSV file')}
-      ${link('#/year', 'star', 'Year in review', `Your ${today().slice(0, 4)} so far`)}
       ${link('#/theme', 'palette', 'Theme', THEMES.find((t) => t.id === state.theme).name)}
       ${link('#/settings', 'sliders', 'Settings', 'Backup, currency and sharing')}
     </ul></section>`;
