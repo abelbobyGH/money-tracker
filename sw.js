@@ -2,7 +2,7 @@
 // fetched and replaced as one set, so an update never mixes old and new files.
 // After changing any file, raise the number in CACHE.
 
-const CACHE = 'money-tracker-15';
+const CACHE = 'money-tracker-16';
 // Pictures, icons and the font: most of the download, and they rarely change, so they are kept
 // from one version to the next. Raise this number too if one of them changes. The checks notice.
 const PICTURES = 'money-tracker-pictures-1';

@@ -845,7 +845,8 @@ kbd { min-width: 1.5rem; padding: 0.0625rem 0.375rem; border: 1px solid var(--ba
   font-weight: 500;
   touch-action: none;
 }
-.keypad button:active { background: var(--wash); }
+/* No fade: in fast typing it holds up the next key, and its vibration with it. */
+.keypad button.down { background: var(--wash); }
 .typing .keypad { display: none; }
 .typing .button.wide { margin-top: 0.5rem; }
 @media (max-height: 43rem) {
