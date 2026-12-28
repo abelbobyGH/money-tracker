@@ -15,6 +15,7 @@ import { readStatement, addRows } from './statement.js';
 import { yearFacts, drawYear } from './year.js';
 import { stickerFile, speak, keepPack } from './mascots.js';
 import { changeLook, openLooks } from './looks.js';
+import { openTour, isNew } from './tour.js';
 import { openMenu, openKeys, startKeys, keysHint } from './menu.js';
 import { startPages, goBack } from './pages.js';
 import { buzz, startBuzz } from './buzz.js';
@@ -286,6 +287,7 @@ const actions = {
   theme: (id) => changeLook('theme', id),
   mode: (id) => changeLook('mode', id),
   looks: openLooks,
+  tour: () => openTour(act, { installed: installed() }),
   day: (date) => { view.day = view.day === date ? '' : date; render(); main.querySelector(`[data-id="${date}"]`)?.focus({ preventScroll: true }); },
   'see-day': (date) => {
     Object.assign(view, { month: monthOf(date), category: '', query: '', scrollTo: `day-${date}` });
@@ -528,3 +530,5 @@ setTimeout(keepPack, 3000); // once the screen is up
 bringUpToDate();
 startPages({ draw: go, depthOf });
 protect({ ask: installed() && state.entries.length > 0 });
+// The first time the app is opened, once Home has been seen.
+if (isNew()) setTimeout(() => { if (isNew() && !route().name && !document.querySelector('.sheet[open]')) act('tour'); }, 600);

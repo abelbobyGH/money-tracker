@@ -13,7 +13,8 @@ import { esc } from './ui.js';
 import { billsLeft, comingUp } from './repeat.js';
 import { calendar } from './calendar.js';
 import { parseLine } from './parse.js';
-import { isCoco, cocoSvg, lettering } from './coco.js';
+import { isCoco, cocoSvg } from './coco.js';
+import { logo } from './logo.js';
 import { sticker, nap, mascotName } from './mascots.js';
 
 // What the person is looking at. Not saved.
@@ -68,9 +69,10 @@ export function home() {
     <button type="button" class="icon-button" data-do="looks" aria-label="Change theme" aria-haspopup="dialog">${icon('palette')}</button>
     <a class="icon-button" href="#/settings" aria-label="Settings">${icon('sliders')}</a></div>`;
   return `
-    ${isCoco() ? `<div class="top">${lettering()}${tools}</div>` : ''}
+    ${isCoco() ? `<div class="top">${logo()}${tools}</div>` : ''}
     <header class="band home">
-      ${isCoco() ? `${hello()}${monthJump(month)}` : `<div class="band-top">${monthJump(month)}${tools}</div>${hello()}`}
+      ${isCoco() ? '' : `<div class="band-top">${logo()}${tools}</div>`}
+      ${hello()}${monthJump(month)}
       ${state.budget ? budgetHero(month, spent) : `
         ${amountLabel('Spent so far')}
         <p class="hero">${money(spent)}</p>
@@ -95,6 +97,7 @@ export function home() {
           <h2>Start with today</h2>
           <p>Add the last thing you paid for. It takes an amount and a category.</p>
           <button type="button" class="button" data-add>Add an entry</button>
+          <button type="button" class="button quiet" data-do="tour">Take the tour</button>
         </div>`}
     </section>
     ${backupNudge()}`;

@@ -17,6 +17,7 @@ const starter = () => ({
   mode: 'auto', // light, dark, or whatever the phone uses
   hide: false, // whether amounts are covered on screen
   buzz: true, // whether the phone gives a light vibration on taps
+  toured: false, // whether the tour has been shown
   currency: 'INR',
   budget: null,
   lastMethod: 'UPI',
@@ -90,6 +91,7 @@ function clean(raw) {
   if (MODES.some(([id]) => id === raw.mode)) state.mode = raw.mode;
   state.hide = raw.hide === true;
   state.buzz = raw.buzz !== false;
+  state.toured = raw.toured === true;
   if (CURRENCIES.some((c) => c.code === raw.currency)) state.currency = raw.currency;
   if (isAmount(raw.budget)) state.budget = raw.budget;
   if (METHODS.includes(raw.lastMethod)) state.lastMethod = raw.lastMethod;
@@ -304,7 +306,7 @@ export const replaceAll = (next) => commit((s) => {
   for (const key of Object.keys(s)) s[key] = next[key];
 });
 export function eraseAll() {
-  const ok = replaceAll({ ...starter(), currency: state.currency, theme: state.theme, mode: state.mode });
+  const ok = replaceAll({ ...starter(), currency: state.currency, theme: state.theme, mode: state.mode, toured: state.toured });
   if (ok) localStorage.removeItem(DAMAGED);
   return ok;
 }
