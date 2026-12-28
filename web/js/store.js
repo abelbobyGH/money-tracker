@@ -18,6 +18,8 @@ const starter = () => ({
   hide: false, // whether amounts are covered on screen
   buzz: true, // whether the phone gives a light vibration on taps
   toured: false, // whether the tour has been shown
+  days: [], // days for the streak that no entry shows: nothing was spent, or the entry was deleted
+  story: '', // the last month whose story was opened
   currency: 'INR',
   budget: null,
   lastMethod: 'UPI',
@@ -92,6 +94,8 @@ function clean(raw) {
   state.hide = raw.hide === true;
   state.buzz = raw.buzz !== false;
   state.toured = raw.toured === true;
+  state.days = [...new Set(Array.isArray(raw.days) ? raw.days : [])].filter(isRealDate);
+  if (isRealDate(`${raw.story}-01`)) state.story = raw.story;
   if (CURRENCIES.some((c) => c.code === raw.currency)) state.currency = raw.currency;
   if (isAmount(raw.budget)) state.budget = raw.budget;
   if (METHODS.includes(raw.lastMethod)) state.lastMethod = raw.lastMethod;

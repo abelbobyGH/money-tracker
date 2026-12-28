@@ -52,6 +52,10 @@ After changing any file, raise the number in `CACHE` in `web/sw.js`, or phones k
 | `web/js/looks.js` | The theme sheet behind the button on Home, and the smooth change from one theme to the next |
 | `web/js/mascots.js`, `web/art/` | Each theme's animal: its stickers, and what it says. `web/art/` also has the picture (`place-`) and corner art (`foot-`) of every theme |
 | `web/js/tour.js` | The tour of the app, shown by the theme's animal: its steps, what each animal says, and the made-up examples. It opens by itself the first time |
+| `web/js/streak.js` | The streak: which days count, the free day, the card on Home and the sheet |
+| `web/js/forecast.js` | Where the month is heading, and the sheet that explains it |
+| `web/js/story.js` | The story of a month, and its picture to share |
+| `web/js/sweep.js` | Turning full-screen pages with a sweep, for the tour and the story |
 | `web/js/coco.js`, `web/css/coco.css` | What only the Coco theme has: Coco on the budget bar and the card |
 | `web/js/logo.js` | The Kudukka logo at the top of the home screen: the pot (`web/art/logo.webp`) and the name |
 | `web/js/format.js` | Money and dates as text |

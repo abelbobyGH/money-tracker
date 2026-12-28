@@ -10,6 +10,7 @@ import { onIphone } from './iphone.js';
 import { isCoco, cocoSvg } from './coco.js';
 import { sticker, pack } from './mascots.js';
 import { changeLook } from './looks.js';
+import { sweep } from './sweep.js';
 
 const rupees = (n) => realMoney(n * 100);
 
@@ -152,21 +153,7 @@ export function openTour(act, { installed = true } = {}) {
     e.preventDefault();
     move(by, true);
   });
-  // A sweep to the side turns the page.
-  let from = null;
-  dialog.addEventListener('touchstart', ({ touches }) => { from = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null; }, { passive: true });
-  // Kept from the browser, which would take it for a page still gliding and swallow the next tap.
-  dialog.addEventListener('touchmove', (e) => {
-    if (!from || !e.cancelable) return;
-    const [across, down] = [Math.abs(e.touches[0].clientX - from.x), Math.abs(e.touches[0].clientY - from.y)];
-    if (from.sweep || (across > 6 && across > down)) { from.sweep = true; e.preventDefault(); }
-  }, { passive: false });
-  dialog.addEventListener('touchend', ({ changedTouches: [{ clientX, clientY }] }) => {
-    if (!from) return;
-    const [across, down] = [clientX - from.x, clientY - from.y];
-    from = null;
-    if (Math.abs(across) > 50 && Math.abs(across) > Math.abs(down) * 1.5) move(across < 0 ? 1 : -1);
-  });
+  sweep(dialog, move);
 
   // Another animal takes over: the old stage fades away over the new one.
   let theme = state.theme;

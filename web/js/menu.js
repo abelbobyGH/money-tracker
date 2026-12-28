@@ -43,6 +43,8 @@ const DEEDS = () => [
   ['count', 'bank', 'Check my bank balance', '', '', 'bank'],
   ['transfer', 'wallet', 'Took out cash', 'atm withdraw', '', 'cash'],
   ['transfer', 'bank', 'Paid in cash', 'deposit', '', 'bank'],
+  ['streak', 'check', 'My streak', 'days in a row flame'],
+  ['story', 'star', 'Last month’s story', 'cards share monthly recap'],
   ['tour', 'guide', 'Take the tour', 'help tutorial guide how learn show around features'],
   ['export', 'load', 'Export for Excel or Sheets', 'csv spreadsheet'],
   ['share-app', 'people', 'Share Kudukka', 'send link app friend invite'],

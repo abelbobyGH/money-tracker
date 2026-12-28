@@ -16,6 +16,9 @@ import { parseLine } from './parse.js';
 import { isCoco, cocoSvg } from './coco.js';
 import { logo } from './logo.js';
 import { sticker, nap, mascotName } from './mascots.js';
+import { streak, flame, streakCard } from './streak.js';
+import { forecastCard } from './forecast.js';
+import { storyCard, hasStory } from './story.js';
 
 // What the person is looking at. Not saved.
 export const view = { month: monthOf(today()), query: '', category: '', day: '', line: '', year: '', yearAmounts: false, statement: null, cocoAt: null, find: false, shown: 0 };
@@ -59,6 +62,7 @@ export function home() {
   const spent = sum(entries, 'expense');
   const received = sum(entries, 'income');
   const recent = latest(6);
+  const run = streak();
   const near = categoriesOf('expense')
     .filter((c) => c.limit)
     .map((c) => ({ ...c, spent: sum(entries.filter((e) => e.category === c.id), 'expense') }))
@@ -72,7 +76,7 @@ export function home() {
     ${isCoco() ? `<div class="top">${logo()}${tools}</div>` : ''}
     <header class="band home">
       ${isCoco() ? '' : `<div class="band-top">${logo()}${tools}</div>`}
-      ${hello()}${monthJump(month)}
+      ${hello()}<div class="month-line">${monthJump(month)}${flame(run)}</div>
       ${state.budget ? budgetHero(month, spent) : `
         ${amountLabel('Spent so far')}
         <p class="hero">${money(spent)}</p>
@@ -80,6 +84,9 @@ export function home() {
         <button type="button" class="button on-band" data-budget>Set a monthly budget</button>`}
     </header>
     ${quickAdd()}
+    ${forecastCard()}
+    ${streakCard(run)}
+    ${storyCard()}
     ${state.activeTrip ? `<section class="nudge">
       <p>New entries go to <b>${esc(trip(state.activeTrip).name)}</b>.</p>
       <button type="button" class="button quiet" data-do="stop-trip">Stop</button>
@@ -342,7 +349,8 @@ export function insights() {
         <span class="bar"><i style="width:${percent(m.amount, methods[0].amount)}%"></i></span>
         <small>${shareOf(m.amount, spent)}</small></div></li>`).join('')}</ul>
     </section>` : ''}
-    ${state.entries.length ? `<section>
+    ${state.entries.length ? `<section class="stack">
+      ${hasStory(view.month) ? `<button type="button" class="button quiet" data-do="story" data-id="${view.month}">Watch ${monthName(view.month)}’s story</button>` : ''}
       <a class="button quiet" href="#/year">See ${view.month.slice(0, 4)} in review</a>
     </section>` : ''}`;
 }

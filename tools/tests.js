@@ -379,6 +379,74 @@ eq('a friend with payments stays', [sheets.removeFriend('f2'), s.state.people.le
   eq('and not for someone with entries', isNew(), false);
 }
 
+// ---- the streak ----
+{
+  const { streak, keepDay, bestIn } = await import(`${at}streak.js`);
+  const made = (day, o = {}) => entry({ date: day, created: new Date(`${day}T12:00`).getTime(), ...o });
+  const monday = f.shiftDay(t, -f.weekday(t) - 7); // last week's
+  const on = (...days) => reset({ entries: days.map((d) => made(f.shiftDay(monday, d))) });
+  const past = [...Array(7 + f.weekday(t)).keys()]; // every day from then to yesterday
+  on(...past);
+  eq('today can still be added', [streak().count, streak().done], [past.length, false]);
+  s.commit((x) => { x.days.push(t); });
+  eq('a day with nothing spent counts', [streak().count, streak().done], [past.length + 1, true]);
+  on(...past.filter((d) => d !== 2));
+  eq('one missed day a week is free, and adds nothing', [streak().count, streak().runs.get(f.shiftDay(monday, 2))], [past.length - 1, 'free']);
+  on(...past.filter((d) => d !== 2 && d !== 4));
+  eq('a second one ends the run', [streak().count, streak().best], [past.length - 5, Math.max(3, past.length - 5)]);
+  on(...past.filter((d) => d !== 6 && d !== 7));
+  eq('each week has a free day of its own', streak().count, past.length > 7 ? past.length - 2 : 6);
+  reset({ entries: [made(t, { date: ago(1) }), entry({ date: ago(2) }), made(ago(1), { id: 'r-q-1' })] });
+  eq('days come from when an entry was made, not its date, and not from repeats', [streak().count, [...streak().runs.keys()]], [1, [t]]);
+  reset({ entries: [made(ago(1)), made(t)] });
+  s.commit((x) => { const [e] = x.entries; x.entries = x.entries.slice(1); keepDay(x, e); });
+  eq('deleting an old entry keeps the streak', streak().count, 2);
+  eq('a backup keeps those days', s.readBackup(s.backupText()).state.days, [ago(1)]);
+  eq('damaged days are left out', s.readBackup(JSON.stringify({ app: 'money-tracker', entries: [], days: ['2026-02-31', 5, t, t], story: 'x' })).state.days, [t]);
+  eq('the best run in a month', bestIn(f.monthOf(t)) >= 1, true);
+  reset();
+  eq('no entries, no streak', [streak().count, streak().best], [0, 0]);
+}
+
+// ---- the forecast and the story, on made-up days ----
+{
+  const RealDate = Date;
+  const travel = (iso) => {
+    const shift = new RealDate(`${iso}T12:00`).getTime() - RealDate.now();
+    globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [RealDate.now() + shift])); } static now() { return RealDate.now() + shift; } };
+  };
+  try {
+    const { forecast, roughly } = await import(`${at}forecast.js`);
+    const { storyFacts, cards, hasStory, lines: said } = await import(`${at}story.js`);
+    const spend = (from, to, amount) => [...Array(to - from + 1).keys()].map((i) => entry({ date: `2026-11-${String(from + i).padStart(2, '0')}`, amount }));
+    travel('2026-11-10');
+    const plain = spend(1, 10, 50000);
+    reset({ budget: 2000000, entries: plain });
+    const f1 = forecast();
+    eq('the forecast keeps to the pace so far', [f1.pace, f1.rest, f1.total, f1.gap], [50000, 20, 1500000, -500000]);
+    reset({ budget: 2000000, entries: [...plain, entry({ date: '2026-11-02', amount: 900000, category: 'rent' })] });
+    eq('rent does not change the pace', [forecast().pace, forecast().total], [50000, 2400000]);
+    reset({ budget: 2000000, entries: plain, repeats: [rule({ amount: 100000, start: '2026-11-20' })] });
+    eq('bills to come are added once', [forecast().bills, forecast().total], [100000, 1600000]);
+    reset({ entries: spend(1, 9, 50000) });
+    eq('a day with nothing bought yet is still to come, and no budget is needed', [forecast().pace, forecast().rest, forecast().gap], [50000, 21, null]);
+    travel('2026-11-04');
+    reset({ entries: spend(1, 4, 50000) });
+    eq('too early to tell', forecast(), null);
+    eq('round amounts', [roughly(184300), roughly(43700), roughly(120)], [180000, 44000, 1000]);
+
+    travel('2026-12-03');
+    reset({ budget: 2000000, entries: [...spend(1, 6, 100000), entry({ date: '2026-11-08', amount: 300000, category: 'shopping' }), entry({ date: '2026-10-08', amount: 400000 })],
+      goals: [{ id: 'g', name: 'Trip', target: 1000, by: null, moves: [{ id: 'm', amount: 500, date: '2026-11-09' }] }] });
+    const facts = storyFacts('2026-11');
+    eq('the facts of a month', [facts.spent, facts.kept, facts.day, facts.then, facts.quiet, facts.goals[0].share], [900000, true, '2026-11-08', 400000, 23, 50]);
+    eq('its title says the share', cards(facts)[1].title, 'Two thirds of it went on eating out');
+    eq('six cards', cards(facts).length, 6);
+    eq('nothing shared has an amount in it', said(facts).some((x) => x.join(' ').includes(f.symbol())), false);
+    eq('no story for this month, or an empty one', [hasStory('2026-12'), hasStory('2026-10'), hasStory('2026-11')], [false, false, true]);
+  } finally { globalThis.Date = RealDate; }
+}
+
 // ---- splitting a bill by what each person had ----
 reset();
 await (await import('./tests-bill.js')).billTests(eq);
