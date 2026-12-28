@@ -2,6 +2,7 @@
 // coming back move in opposite directions, and going back closes an open sheet first.
 
 import { leaveTop } from './ui.js';
+import { onIphone, pagePlace } from './iphone.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const here = () => location.hash.replace(/^#\/?/, '');
@@ -36,7 +37,7 @@ export function startPages({ draw, depthOf }) {
     }
     const from = shown;
     shown = here();
-    spots.set(at, window.scrollY);
+    spots.set(at, pagePlace());
     if (known) at = to;
     else {
       at += 1;
@@ -51,8 +52,10 @@ export function startPages({ draw, depthOf }) {
 
 let moving = null; // the movement on screen now
 
+// iPhones change screens at once: the moving picture of a screen can stay up there, with no bar at
+// the bottom and nothing that scrolls.
 function move(draw, way, still) {
-  if (still || calm.matches || document.hidden || !document.startViewTransition || document.querySelector('.sheet')) {
+  if (still || onIphone || calm.matches || document.hidden || !document.startViewTransition || document.querySelector('.sheet')) {
     draw();
     return;
   }

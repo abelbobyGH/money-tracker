@@ -102,6 +102,12 @@ function match(words, items) {
 
 // ---- sentences ----
 
+// Whether words typed as a name are really a sentence: "I had the burger".
+export const isOrder = (text) => {
+  const said = wordsIn(text);
+  return said.length > 2 && said.slice(1).some((w) => VERBS.has(w));
+};
+
 const TOKEN = /\d+\/\d+|\d+(?:\.\d+)?%?|\p{L}[\p{L}\p{M}]*(?:['’]\p{L}+)?|[½⅓⅔¼¾⅕]|[,.;:\n&+–-]/gu;
 
 function tokens(text) {

@@ -6,7 +6,9 @@ import { icon } from './icons.js';
 import { esc, save, saveWithUndo, share, toast, changed, boneRows } from './ui.js';
 import { openForm, textField, amountField } from './fields.js';
 import { readBill, shareBill, toPay, gapOf, showUnits } from './bill.js';
-import { readWho } from './who.js';
+import { readWho, isOrder } from './who.js';
+import { removeFriend } from './sheets.js';
+import { movePage } from './iphone.js';
 import { readPhoto, stopReading } from './scan.js';
 import { saveEntry, changeEntry } from './entry.js';
 import { guessCategory } from './parse.js';
@@ -18,6 +20,7 @@ const blank = () => ({ place: '', date: null, items: [], charges: [], total: nul
 
 let photo = null; // the picture, only while the app is open
 let reading = null; // { text, done } while a photo is being read
+let removing = false; // tapping a name takes it off the list
 let typed = null; // words typed but not saved yet
 
 const now = () => ({ ...state.bill, text: typed ?? state.bill.text });
@@ -84,9 +87,10 @@ export function billScreen() {
       <h2>Who was there</h2>
       <fieldset class="chips people"><legend class="sr">Who was there</legend><div data-people>${peopleChips()}</div></fieldset>
       <form class="add-line" data-bill-person novalidate>
-        <input name="friend" maxlength="24" placeholder="Add a name" aria-label="Add a name" autocomplete="off" enterkeyhint="done">
+        <input name="friend" maxlength="2000" placeholder="Add a name" aria-label="Add a name" autocomplete="off" enterkeyhint="done">
         <button class="button quiet" type="submit">Add</button>
       </form>
+      ${removing || state.people.length || bill.others.length ? `<button type="button" class="link" data-do="bill-names">${removing ? 'Done removing' : 'Remove a name'}</button>` : ''}
     </section>
     <section>
       <h2>Who had what</h2>
@@ -141,6 +145,11 @@ function addsUp(bill) {
 
 function peopleChips() {
   const { bill, said } = work();
+  if (removing) {
+    const names = [...state.people.map((p) => [p.id, p.name]), ...[...new Set([...bill.others, ...said.fresh])].map((name) => [`+${name}`, name])];
+    return names.length ? names.map(([id, name]) => `<button type="button" data-do="bill-name-out" data-id="${esc(id)}" aria-label="Remove ${esc(name)}"><b>${esc(name)}</b>${icon('trash')}</button>`).join('')
+      : '<p class="hint">No names left to remove.</p>';
+  }
   const chip = (value, name, on) => `<label><input type="checkbox" name="bill-person" value="${esc(value)}" ${on ? 'checked' : ''}><span>${esc(name)}</span></label>`;
   return chip('me', 'You', bill.people.includes('me') || said.people.includes('me'))
     + state.people.map((p) => chip(p.id, p.name, bill.people.includes(p.id) || said.people.includes(p.name))).join('')
@@ -260,7 +269,7 @@ async function readFile(input) {
     const found = readBill(rows);
     if (found.items.length) {
       if (save((s) => { s.bill = { ...blank(), ...found, read: true }; })) {
-        if (location.hash === '#/bill') window.scrollTo(0, 0);
+        if (location.hash === '#/bill') movePage(0);
         else toast('The bill has been read.', { label: 'See it', run: () => { location.hash = '#/bill'; } });
       }
       return;
@@ -284,7 +293,7 @@ const typeBill = () => openForm({
     if (!found.items.length) return 'No items found. Write each one like: 2 Pizza 600';
     photo = null;
     const ok = save((s) => { s.bill = { ...blank(), ...found, place: '' }; });
-    if (ok) window.scrollTo(0, 0);
+    if (ok) movePage(0);
     return ok;
   },
 });
@@ -441,6 +450,24 @@ export const billActions = {
     const [, from, to, name] = id.match(/^(\d+)-(\d+)-(.*)$/s);
     change((b) => { b.text = b.text.slice(0, from) + name + b.text.slice(to); });
   },
+  'bill-names': () => {
+    keep();
+    removing = !removing;
+    changed();
+    document.querySelector('[data-do="bill-names"]')?.focus({ preventScroll: true });
+  },
+  'bill-name-out': (id) => {
+    keep();
+    const fresh = id.startsWith('+');
+    const name = fresh ? id.slice(1) : person(id).name;
+    if (work().said.people.includes(name)) {
+      toast(`${name} is in the text below. Take the name out there first.`);
+    } else if (fresh) {
+      saveWithUndo((s) => { s.bill.others = s.bill.others.filter((n) => n !== name); }, (s) => {
+        if (s.bill && !s.bill.others.includes(name)) s.bill.others.push(name);
+      }, `${name} removed`);
+    } else removeFriend(id);
+  },
   'bill-save': saveBill,
   'bill-send': send,
   'bill-again': () => {
@@ -452,7 +479,7 @@ export const billActions = {
       s.bill = structuredClone(bill);
       photo = picture;
     }, 'Bill cleared');
-    if (ok) window.scrollTo(0, 0);
+    if (ok) movePage(0);
   },
 };
 
@@ -491,6 +518,13 @@ export function addBillPerson(form) {
   const input = form.elements.friend;
   const name = input.value.trim();
   if (!name) { input.focus(); return; }
+  if (isOrder(name)) { // who had what, typed in the box for names
+    if (!change((b) => { b.text = [b.text.trim(), name].filter(Boolean).join('\n'); })) return;
+    document.getElementById('bill-text').focus();
+    toast('That says who had what, so it was added below.');
+    return;
+  }
+  if (name.length > 24) { toast('That is too long for a name. Use up to 24 letters.'); return; }
   const friend = state.people.find((p) => p.name.toLowerCase() === name.toLowerCase());
   keep();
   commit(({ bill }) => {

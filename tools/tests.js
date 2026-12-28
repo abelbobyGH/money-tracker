@@ -331,6 +331,20 @@ reset();
   Object.assign(view, { query: '', shown: 0 });
 }
 
+// ---- removing a friend ----
+reset();
+s.commit((x) => {
+  x.people.push({ id: 'f1', name: 'Anjali' }, { id: 'f2', name: 'Bony' });
+  x.settlements.push({ id: 's1', person: 'f2', way: 'in', amount: 100, date: t, method: 'Cash', created: 1 });
+  x.bill = { place: '', date: null, items: [], charges: [], total: null, people: ['me', 'f1'], others: [], text: '', payer: 'me', read: false };
+});
+eq('removing a friend takes them off the open bill too', [sheets.removeFriend('f1'), s.state.people.map((x) => x.id), s.state.bill.people], [true, ['f2'], ['me']]);
+eq('a friend with payments stays', [sheets.removeFriend('f2'), s.state.people.length], [false, 1]);
+{
+  const { isOrder } = await import(`${at}who.js`);
+  eq('a sentence in the box for names is noticed', ['I had oklahoma and chicken', 'Rahul shared the fries', 'Anjali', 'Meera Krishnan', 'Mary Ann Joseph'].map(isOrder), [true, true, false, false, false]);
+}
+
 // ---- splitting a bill by what each person had ----
 reset();
 await (await import('./tests-bill.js')).billTests(eq);

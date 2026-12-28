@@ -142,7 +142,8 @@ export function personScreen(id) {
     </section>
     <section>
       ${all.length ? `<h2>Shared bills and payments</h2><ul class="rows">${all.map((x) => x.html).join('')}</ul>`
-        : `<p class="hint">Nothing shared with ${esc(p.name)} yet.</p>`}
+        : `<p class="hint">Nothing shared with ${esc(p.name)} yet.</p>
+          <button type="button" class="button quiet warn wide" data-do="remove-person" data-id="${id}">Remove ${esc(p.name)}</button>`}
     </section>`;
 }
 
