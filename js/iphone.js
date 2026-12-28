@@ -1,7 +1,8 @@
-// Works around two faults in iPhones that make buttons seem dead. Other phones skip all of this.
+// Works around faults in iPhones that make buttons seem dead, put sheets and the typing cursor in the
+// wrong place, and cut sheets off. Other phones skip all of this.
 
 // Only browsers on iPhones and iPads know this property.
-const onIphone = CSS.supports('-webkit-touch-callout', 'none');
+export const onIphone = CSS.supports('-webkit-touch-callout', 'none');
 const viewport = window.visualViewport;
 
 // Whether something that brings up the keyboard or a picker is in use. The amount in the entry
@@ -56,45 +57,98 @@ function pressOnLift() {
   }, { passive: false });
 }
 
+// ---- the page behind a sheet ----
+
+// Behind an open sheet the page is held still at the very top of its scroll, drawn where it was.
+// iPhones draw the typing cursor too low in a sheet by as much as the page is scrolled, and slide
+// a scrolled page about for the keyboard.
+const root = document.documentElement;
+let held = null; // how far down the page was
+
+export function holdPage() {
+  if (!onIphone || held !== null) return;
+  held = window.scrollY;
+  document.body.style.top = `${-held}px`;
+  root.classList.add('held');
+  window.scrollTo(0, 0);
+}
+export function freePage() {
+  if (held === null || document.querySelector('dialog[open]')) return;
+  const place = held;
+  held = null;
+  root.classList.remove('held');
+  document.body.style.top = '';
+  window.scrollTo(0, place);
+}
+// How far down the page is, and a way to move it, whether or not a sheet is over it.
+export const pagePlace = () => held ?? window.scrollY;
+export function movePage(place) {
+  if (held === null) { window.scrollTo(0, place); return; }
+  held = place;
+  document.body.style.top = `${-place}px`;
+}
+
+// ---- the part of the screen a sheet can use ----
+
+// Installed on the home screen, an iPhone can go on believing the keyboard is there after it has
+// closed, and cut sheets off at that line. The screen itself does not change, so its full height
+// is remembered for each width. In a browser tab the height does change, with the address bar.
+const full = new Map();
+let seen = 0;
+
+function fitSheets() {
+  const width = window.innerWidth;
+  if (navigator.standalone) full.set(width, Math.max(full.get(width) || 0, window.innerHeight, viewport.height));
+  const keyboard = typing() && viewport.scale <= 1.01;
+  // For the keyboard an iPhone also slides the page up, so what can be seen starts further down it.
+  const top = keyboard ? Math.max(0, viewport.offsetTop) : 0;
+  const height = keyboard ? viewport.height : full.get(width) || window.innerHeight;
+  root.style.setProperty('--seen-top', `${Math.round(top)}px`);
+  root.style.setProperty('--seen', `${Math.round(height)}px`);
+  // The sheet has just changed height, so what is being typed in may have gone out of sight.
+  const field = document.activeElement;
+  if (keyboard && Math.abs(height - seen) > 1 && field.closest('dialog')) field.scrollIntoView({ block: 'nearest' });
+  seen = height;
+}
+
 // ---- a page left out of place ----
 
 // After the keyboard closes, an iPhone can leave the page a little out of place. Buttons are drawn
 // where they should be but feel taps somewhere else, until the page is moved back.
-function straighten(lift) {
+function straighten() {
   let timer;
-  let before = null; // where the page behind a sheet was before the keyboard came
   let tries = 0;
   const check = () => {
-    lift();
+    fitSheets();
     if (typing() || viewport.scale > 1.01) return;
-    const most = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    const off = viewport.offsetTop > 0.5 || window.scrollY > most + 1
-      || (before !== null && Math.abs(window.scrollY - before) > 1);
-    if (!off) { before = null; tries = 0; return; }
+    freePage(); // in case a sheet went without saying so
+    const most = Math.max(0, root.scrollHeight - window.innerHeight);
+    const off = viewport.offsetTop > 0.5 || window.scrollY > (held === null ? most + 1 : 0);
+    if (!off) { tries = 0; return; }
     if (tries >= 3) return; // this phone will not move it, so don't keep trying
     tries += 1;
-    const place = Math.min(most, Math.max(0, before ?? viewport.pageTop - viewport.offsetTop));
-    before = null;
+    const place = held === null ? Math.min(most, Math.max(0, viewport.pageTop - viewport.offsetTop)) : 0;
     // Asking for the place it already claims to be at does nothing, so go by way of another.
     window.scrollTo(0, place > 0 ? place - 1 : 1);
     window.scrollTo(0, place);
   };
   const soon = () => { clearTimeout(timer); timer = setTimeout(check, 120); };
-  document.addEventListener('focusin', (e) => {
-    if (!typing()) return;
-    tries = 0;
-    if (before === null && e.target.closest('dialog')) before = window.scrollY;
+  document.addEventListener('focusin', () => {
+    if (typing()) tries = 0;
+    fitSheets();
   });
-  window.addEventListener('hashchange', () => { before = null; }); // the new screen has its own place
   document.addEventListener('focusout', soon);
   document.addEventListener('touchend', soon, { passive: true });
   document.addEventListener('visibilitychange', soon);
-  viewport.addEventListener('resize', soon);
-  viewport.addEventListener('scroll', soon);
+  for (const type of ['resize', 'scroll']) viewport.addEventListener(type, () => { fitSheets(); soon(); });
+  window.addEventListener('resize', fitSheets);
+  fitSheets();
 }
 
-export function startIphone(lift) {
+export function startIphone() {
   if (!onIphone) return;
   pressOnLift();
-  if (viewport) straighten(lift);
+  if (!viewport) return;
+  root.classList.add('iphone');
+  straighten();
 }

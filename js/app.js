@@ -17,6 +17,7 @@ import { isCoco } from './coco.js';
 import { openMenu, openKeys, startKeys, keysHint } from './menu.js';
 import { startPages, goBack } from './pages.js';
 import { buzz, startBuzz } from './buzz.js';
+import { movePage } from './iphone.js';
 import { billScreen, billDrawn, billActions, billInput, billChange, addBillPerson } from './bill-screen.js';
 
 const { view } = screens;
@@ -96,7 +97,7 @@ function go(place) {
   const adding = location.hash === '#/add';
   if (adding) window.history.replaceState(window.history.state, '', '#/');
   render();
-  window.scrollTo(0, place);
+  movePage(place);
   main.querySelector('h1')?.focus({ preventScroll: true });
   if (view.scrollTo) {
     document.getElementById(view.scrollTo)?.scrollIntoView({ block: 'start' });
@@ -187,7 +188,7 @@ async function openStatement(input) {
     for (const row of found) row.chosen = !row.recorded;
     view.statement = { name: file.name, found, unread };
     render();
-    window.scrollTo(0, 0);
+    movePage(0);
   } catch (error) {
     toast(error.message);
   }
@@ -289,6 +290,7 @@ const actions = {
   repeat: changeRepeat,
   'new-person': () => sheets.openPerson(null),
   'edit-person': (id) => sheets.openPerson(id),
+  'remove-person': (id) => { if (sheets.removeFriend(id)) location.hash = '#/friends'; },
   'paid-in': (id) => sheets.openSettle(id, 'in'),
   'paid-out': (id) => sheets.openSettle(id, 'out'),
   settlement: sheets.changeSettlement,

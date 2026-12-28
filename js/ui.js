@@ -2,7 +2,7 @@
 
 import { commit } from './store.js';
 import { pullToClose } from './pull.js';
-import { startIphone, typing } from './iphone.js';
+import { startIphone, holdPage, freePage, onIphone, typing } from './iphone.js';
 
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (value) => String(value).replace(/[&<>"']/g, (c) => ENTITIES[c]);
@@ -113,6 +113,7 @@ export function openSheet(html, { label, className = '', keep = false }) {
   dialog.addEventListener('close', () => {
     const lost = keep && dialog.leaving && !openSheets().length && answers(dialog) !== before;
     dialog.leaving = false;
+    freePage();
     setTimeout(() => { if (!dialog.open) dialog.remove(); }, 300);
     if (!lost) return;
     toast('Closed without saving', {
@@ -120,6 +121,7 @@ export function openSheet(html, { label, className = '', keep = false }) {
       run: () => {
         document.body.append(dialog);
         opened = performance.now();
+        holdPage();
         dialog.showModal();
         last?.focus();
       },
@@ -127,6 +129,7 @@ export function openSheet(html, { label, className = '', keep = false }) {
   });
   pullToClose(dialog, () => leave(dialog));
   document.body.append(dialog);
+  holdPage();
   dialog.showModal();
   return dialog;
 }
@@ -145,15 +148,15 @@ export function ask({ title, body, yes, no = 'Cancel', danger = false }) {
   });
 }
 
-// iPhones draw the keyboard over the page, so sheets are lifted by its height.
+// Where the keyboard is drawn over the page, sheets are lifted by its height. iPhones need more
+// than that (js/iphone.js).
 const viewport = window.visualViewport;
-let lift = () => {};
-if (viewport) {
-  lift = () => {
+if (viewport && !onIphone) {
+  const lift = () => {
     const covered = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
     document.documentElement.style.setProperty('--keyboard', `${viewport.scale > 1.01 || !typing() ? 0 : Math.round(covered)}px`);
   };
   viewport.addEventListener('resize', lift);
   viewport.addEventListener('scroll', lift);
 }
-startIphone(lift);
+startIphone();

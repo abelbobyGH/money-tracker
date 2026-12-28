@@ -46,12 +46,29 @@ export const openPerson = (id, done) => openName({
   // Someone with shared bills can't be removed without changing what those bills cost.
   remove: id && !hasHistory(id) ? 'Remove' : '',
   onRemove: () => {
-    const { item, out, back } = takeOut('people', id);
     location.hash = '#/friends';
-    return saveWithUndo(out, back, `${item.name} removed`);
+    return removeFriend(id);
   },
   done,
 });
+
+// Takes a friend off the list, and off the bill being split now.
+export function removeFriend(id) {
+  const { name } = person(id);
+  if (hasHistory(id)) {
+    toast(`${name} is in bills or payments you saved, so the name has to stay. You can change it in Friends.`);
+    return false;
+  }
+  const { out, back } = takeOut('people', id);
+  const onBill = state.bill?.people.includes(id);
+  return saveWithUndo((s) => {
+    out(s);
+    if (onBill) s.bill.people = s.bill.people.filter((p) => p !== id);
+  }, (s) => {
+    back(s);
+    if (onBill && s.bill && !s.bill.people.includes(id)) s.bill.people.push(id);
+  }, `${name} removed`);
+}
 
 // Records a payment between friends, or changes one already recorded.
 export function openSettle(id, way, existing = null) {
