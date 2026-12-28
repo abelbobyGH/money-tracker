@@ -1,7 +1,7 @@
 // Every record, kept in this browser's own storage. Nothing is sent anywhere.
 
 import { CURRENCIES, isRealDate, monthOf, dayOf, today } from './format.js';
-import { CATEGORY_ICONS } from './icons.js';
+import { CATEGORY_ICONS } from './category-icons.js';
 import { THEMES, MODES } from './themes.js';
 import { lock, isLock } from './lock.js';
 

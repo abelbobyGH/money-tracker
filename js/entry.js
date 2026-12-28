@@ -9,7 +9,7 @@ import {
 import { icon } from './icons.js';
 import { buzz } from './buzz.js';
 import { esc, openSheet, save, saveWithUndo, toast } from './ui.js';
-import { openCategory } from './category.js';
+import { openCategory, openCategories } from './category.js';
 import { openSplit, nameList } from './split.js';
 import { openTrip } from './sheets.js';
 import { resolveSplit, splitChoices } from './ledger.js';
@@ -116,7 +116,8 @@ function openSheetFor({ draft, existing = null, rule = null, every = '' }) {
       ${categoriesOf(draft.kind).map((c) => `
         <label><input type="radio" name="category" value="${c.id}" ${c.id === draft.category ? 'checked' : ''}>
           <span>${icon(c.icon)}<b>${esc(c.name)}</b></span></label>`).join('')}
-      <button type="button" data-new-category><span>${icon('plus')}<b>New</b></span></button>`;
+      <button type="button" data-new-category><span>${icon('plus')}<b>New</b></span></button>
+      <button type="button" data-edit-categories><span>${icon('pencil')}<b>Edit</b></span></button>`;
   };
   const showTrips = () => {
     const select = form.elements.trip;
@@ -203,7 +204,7 @@ function openSheetFor({ draft, existing = null, rule = null, every = '' }) {
       showCategories();
       showSplit();
     }
-    if (name === 'category') draft.category = value;
+    if (name === 'category') [draft.category, lost] = [value, null];
     if (name === 'date') showDate();
     if (name === 'every') e.target.closest('.pill').classList.toggle('on', !!value);
     if (name === 'trip') {
@@ -227,7 +228,25 @@ function openSheetFor({ draft, existing = null, rule = null, every = '' }) {
     openSplit(total, sharing, (choices) => { sharing = choices; showSplit(); error.textContent = ''; });
   });
 
+  // If the chosen category is deleted from here, the entry goes along to where its others went, and
+  // comes back with it.
+  let lost = null;
+  const refresh = () => {
+    if (!dialog.isConnected) {
+      document.removeEventListener('data-changed', refresh);
+      return;
+    }
+    if (lost && category(lost)) [draft.category, lost] = [lost, null];
+    else if (draft.category && !category(draft.category)) {
+      lost = draft.category;
+      draft.category = (existing || rule) && (state.entries.find((x) => x.id === draft.id) || state.repeats.find((x) => x.id === draft.id))?.category || null;
+    }
+    showCategories();
+  };
+  document.addEventListener('data-changed', refresh);
+
   grid.addEventListener('click', (e) => {
+    if (e.target.closest('[data-edit-categories]')) openCategories(draft.kind);
     if (!e.target.closest('[data-new-category]')) return;
     openCategory(null, draft.kind, (id) => {
       draft.category = id;
