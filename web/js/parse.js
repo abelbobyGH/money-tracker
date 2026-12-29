@@ -1,9 +1,9 @@
 // Reads a line like "chai 20 cash" and guesses the category from past entries.
 
 import { state, category } from './store.js';
-import { parseAmount, today, shiftDay, weekday, isRealDate } from './format.js';
+import { MONTHS, parseAmount, today, shiftDay, weekday, isRealDate } from './format.js';
 
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONTH_NAME = /^(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)$/;
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const UPI = ['upi', 'gpay', 'phonepe', 'paytm', 'bhim'];
 const LINKS = new Set(['by', 'via', 'in', 'with', 'on', 'using']);
@@ -89,7 +89,7 @@ export function parseLine(line) {
     if (DAYS.includes(w)) found.date = shiftDay(today(), -(((weekday(today()) - DAYS.indexOf(w) + 7) % 7) || 7));
     cut(near, 1);
   } else {
-    const at = low().findIndex((w, i) => /^\d{1,2}(st|nd|rd|th)?$/.test(w) && MONTHS.includes((low()[i + 1] || '').slice(0, 3)) && /^[a-z]{3,9}$/.test(low()[i + 1]));
+    const at = low().findIndex((w, i) => /^\d{1,2}(st|nd|rd|th)?$/.test(w) && MONTH_NAME.test(low()[i + 1] || '')); // whole names, so "2 marker 40" is not a day in March
     // "12 dec" is a date only if another number is left to be the amount.
     if (at >= 0 && words.some((w, i) => i !== at && /\d/.test(w))) {
       const month = MONTHS.indexOf(low()[at + 1].slice(0, 3)) + 1;

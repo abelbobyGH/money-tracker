@@ -527,6 +527,51 @@ eq('a friend with payments stays', [sheets.removeFriend('f2'), s.state.people.le
 reset();
 await (await import('./tests-bill.js')).billTests(eq);
 
+// ---- found by the audit in December 2026 ----
+{
+  const said = (line) => { const x = p.parseLine(line); return [x.date === t, x.amount, x.note]; };
+  eq('words that start like a month are not dates', ['2 marker 40', '2 mayo 90', '5 decaf 100'].map(said), [[true, 4000, '2 marker'], [true, 9000, '2 mayo'], [true, 10000, '5 decaf']]);
+  eq('whole and short month names still are', ['3 jan 40 milk', '3 january 40 milk', '3 sept 40 milk'].map((x) => p.parseLine(x).date.slice(5)), ['01-03', '01-03', '09-03']);
+
+  reset();
+  const [waiting] = b.readStatement(`Date,Description,Debit,Credit\n${t},AMAZON,777.00,`).found;
+  s.commit((x) => { x.categories = x.categories.filter((y) => y.id !== waiting.category); });
+  s.commit((x) => b.addRows(x, [waiting]));
+  eq('a statement row whose category was deleted goes to Other', [waiting.category, s.state.entries[0].category], ['shopping', 'other']);
+
+  s.commit((x) => Object.assign(x, { hide: true, buzz: false, keys: false }));
+  s.eraseAll();
+  eq('deleting everything keeps the settings', [s.state.entries.length, s.state.hide, s.state.buzz, s.state.keys], [0, true, false, false]);
+  reset({ keys: true });
+  eq('a backup does not change them either', [s.state.keys, s.readBackup(JSON.stringify({ app: 'money-tracker', entries: [] })).state.buzz], [false, false]);
+  s.commit((x) => Object.assign(x, { hide: false, buzz: true, keys: true }));
+
+  const { addEntry } = await import(`${at}entry.js`);
+  const { toast } = await import(`${at}ui.js`);
+  const top = () => [...document.querySelectorAll('.sheet[open]')].at(-1);
+  const bar = document.getElementById('toast');
+  const named = { id: 'new-trip', name: 'Madurai' };
+  let saved = null;
+  const open = () => addEntry({ ...entry({ id: 'line', category: 'food' }), trip: named.id }, { newTrip: named, closed: (x) => { saved = x; } });
+  const closed = () => new Promise((done) => { setTimeout(done, 50); });
+  open();
+  toast('Deleted', { label: 'Undo', run() {} });
+  eq('a message shows in the sheet on top, where it can be tapped', bar.parentElement === top(), true);
+  top().close();
+  await closed();
+  eq('and moves back to the page with it', [bar.parentElement === document.body, bar.classList.contains('show'), saved, s.state.trips.length], [true, true, false, 0]);
+  open();
+  top().querySelector('[type="submit"]').click();
+  await closed();
+  eq('a trip named in a line is made with its entry', [saved, s.state.trips, s.state.entries[0].trip, 'newTrip' in s.state.entries[0]], [true, [named], 'new-trip', false]);
+
+  sheets.openTrip('new-trip');
+  eq('a sheet with Delete also has Cancel', [!!top().querySelector('[data-remove]'), top().querySelector('[data-close]')?.textContent], [true, 'Cancel']);
+  top().close();
+  await closed();
+  eq('each day of the calendar is read out with its date', c.calendar(t.slice(0, 7), '').includes(`${f.fullDay(t)}, today: `), true);
+}
+
 localStorage.clear();
 document.getElementById('result').textContent = `${failed ? `${failed} FAILED` : 'All passed'}, ${lines.length} checks\n\n${lines.join('\n')}`;
 document.title = failed ? `${failed} failed` : 'All passed';

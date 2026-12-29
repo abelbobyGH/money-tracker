@@ -5,7 +5,7 @@ import { parseAmount, money } from './format.js';
 import { icon } from './icons.js';
 import { ICON_GROUPS, IDEAS, iconFor } from './category-icons.js';
 import { esc, openSheet, save, toast } from './ui.js';
-import { amountField, tidyWhileTyping, openForm } from './fields.js';
+import { amountField, tidyWhileTyping, openForm, withCancel } from './fields.js';
 
 const NO_ICON = 'tag'; // for a new category, until its name or the person picks one
 const lower = (text) => text.trim().toLowerCase();
@@ -192,7 +192,7 @@ export function openCategory(id, kind, done = () => {}, tell = tellBelow) {
 
   const dialog = openSheet(`
     <form novalidate>
-      <h2 tabindex="-1" autofocus>${title}</h2>
+      ${existing && !isFallback(id) ? withCancel(title) : `<h2 tabindex="-1" autofocus>${title}</h2>`}
       <div class="category-name"><span class="tile">${icon(chosen)}</span>
         <label class="field"><span>Name</span>
           <input name="name" maxlength="24" autocomplete="off" enterkeyhint="done" value="${esc(existing?.name || '')}"></label></div>

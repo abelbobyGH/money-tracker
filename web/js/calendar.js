@@ -1,7 +1,7 @@
 // The month as a calendar: darker days cost more. Also counts days without spending.
 
 import { state, entriesIn, sum } from './store.js';
-import { money, today, daysIn, weekday, dayLabel, shiftDay, lastDay } from './format.js';
+import { money, today, daysIn, weekday, dayLabel, fullDay, shiftDay, lastDay, daysText } from './format.js';
 
 export const spendingDays = () => new Set(state.entries.filter((e) => e.kind === 'expense').map((e) => e.date));
 
@@ -19,8 +19,6 @@ export function quietDays(from, to) {
   return { total, longest, run: end === today() ? run : 0 };
 }
 
-const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
-
 export function calendar(month, chosen) {
   const byDay = new Map();
   for (const e of entriesIn(month)) if (e.kind === 'expense') byDay.set(e.date, (byDay.get(e.date) || 0) + e.amount);
@@ -36,7 +34,7 @@ export function calendar(month, chosen) {
     const later = date > today() && !amount;
     return `<button type="button" data-do="day" data-id="${date}" class="shade-${shade(amount)} ${date === today() ? 'is-today' : ''}"
       ${i ? '' : `style="grid-column:${weekday(date) + 1}"`} ${later ? 'disabled' : ''} aria-pressed="${date === chosen}"
-      aria-label="${dayLabel(date, { long: true })}: ${amount ? `${money(amount)} spent` : 'nothing spent'}">${i + 1}</button>`;
+      aria-label="${fullDay(date)}${date === today() ? ', today' : ''}: ${amount ? `${money(amount)} spent` : 'nothing spent'}">${i + 1}</button>`;
   }).join('');
 
   const quiet = quietDays(`${month}-01`, lastDay(month));
@@ -45,7 +43,7 @@ export function calendar(month, chosen) {
   const detail = !chosen?.startsWith(month) ? '<p class="day-line hint">Tap a day to see what it cost.</p>'
     : `<p class="day-line"><span>${dayLabel(chosen, { long: true })}: ${spent ? `${money(spent)} spent` : 'nothing spent'}</span>
         ${list.length ? `<button type="button" class="link" data-do="see-day" data-id="${chosen}">See entries</button>` : ''}</p>`;
-  const streak = quiet.run > 1 ? ` You are ${days(quiet.run)} into one now.` : '';
+  const streak = quiet.run > 1 ? ` You are ${daysText(quiet.run)} into one now.` : '';
   return `<section>
     <h2>Day by day</h2>
     <div class="calendar" role="group" aria-label="Spending by day">
@@ -55,7 +53,7 @@ export function calendar(month, chosen) {
     <p class="scale" aria-hidden="true">Less <i class="shade-1"></i><i class="shade-2"></i><i class="shade-3"></i><i class="shade-4"></i> More</p>
     ${detail}
     <p class="hint">${quiet.total
-      ? `${days(quiet.total)} without spending${quiet.longest > 1 ? `, and the longest run was ${days(quiet.longest)}` : ''}.${streak}`
+      ? `${daysText(quiet.total)} without spending${quiet.longest > 1 ? `, and the longest run was ${daysText(quiet.longest)}` : ''}.${streak}`
       : 'No days without spending yet this month.'}</p>
   </section>`;
 }

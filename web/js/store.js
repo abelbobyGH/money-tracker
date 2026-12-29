@@ -17,6 +17,7 @@ const starter = () => ({
   mode: 'auto', // light, dark, or whatever the phone uses
   hide: false, // whether amounts are covered on screen
   buzz: true, // whether the phone gives a light vibration on taps
+  keys: true, // whether single keys, such as N, do things where there is a keyboard
   toured: false, // whether the tour has been shown
   days: [], // days for the streak that no entry shows: nothing was spent, or the entry was deleted
   story: '', // the last month whose story was opened
@@ -93,6 +94,7 @@ function clean(raw) {
   if (MODES.some(([id]) => id === raw.mode)) state.mode = raw.mode;
   state.hide = raw.hide === true;
   state.buzz = raw.buzz !== false;
+  state.keys = raw.keys !== false;
   state.toured = raw.toured === true;
   state.days = [...new Set(Array.isArray(raw.days) ? raw.days : [])].filter(isRealDate);
   if (isRealDate(`${raw.story}-01`)) state.story = raw.story;
@@ -303,14 +305,15 @@ export function readBackup(fileText) {
     throw new Error('That file is not a Kudukka backup. Your records have not changed.');
   }
   // Backups from before themes keep the colors in use now. Hidden amounts always stay hidden.
-  return { ...clean({ theme: state.theme, mode: state.mode, ...raw, hide: state.hide, buzz: state.buzz }), saved: isRealDate(raw.saved) ? raw.saved : null };
+  return { ...clean({ theme: state.theme, mode: state.mode, ...raw, hide: state.hide, buzz: state.buzz, keys: state.keys }), saved: isRealDate(raw.saved) ? raw.saved : null };
 }
 
 export const replaceAll = (next) => commit((s) => {
   for (const key of Object.keys(s)) s[key] = next[key];
 });
 export function eraseAll() {
-  const ok = replaceAll({ ...starter(), currency: state.currency, theme: state.theme, mode: state.mode, toured: state.toured });
+  const { currency, theme, mode, toured, hide, buzz, keys } = state; // how the app is set up stays
+  const ok = replaceAll({ ...starter(), currency, theme, mode, toured, hide, buzz, keys });
   if (ok) localStorage.removeItem(DAMAGED);
   return ok;
 }

@@ -12,6 +12,7 @@ import { esc } from './ui.js';
 import { owedBy, expected, goalProgress } from './ledger.js';
 import { nextDate, monthlyCost } from './repeat.js';
 import { yearFacts } from './year.js';
+import { placeOf } from './statement.js';
 import { THEMES } from './themes.js';
 import { modeChoice } from './looks.js';
 import { sticker, nap } from './mascots.js';
@@ -291,7 +292,7 @@ export function importScreen() {
   const known = file.found.filter((r) => r.recorded);
   const options = (r) => [
     ...(r.kind === 'expense' ? [`<option value="withdrawal" ${r.withdrawal ? 'selected' : ''}>Cash taken out</option>`] : []),
-    ...categoriesOf(r.kind).map((c) => `<option value="${c.id}" ${!r.withdrawal && c.id === r.category ? 'selected' : ''}>${esc(c.name)}</option>`),
+    ...categoriesOf(r.kind).map((c) => `<option value="${c.id}" ${!r.withdrawal && c.id === placeOf(r) ? 'selected' : ''}>${esc(c.name)}</option>`),
   ].join('');
   const row = (r) => `<li class="import-row">
     <label class="tick-box"><input type="checkbox" data-pick="${r.id}" ${r.chosen ? 'checked' : ''} aria-label="Add ${esc(r.note || 'this')}, ${money(r.amount)}"><span></span></label>

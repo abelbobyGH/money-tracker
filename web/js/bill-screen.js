@@ -1,7 +1,7 @@
 // The screen for splitting a bill by what each person had.
 
 import { state, commit, person, category, fallbackCategory, newId, addOnce } from './store.js';
-import { money, realMoney, parseAmount, today, dayLabel } from './format.js';
+import { money, realMoney, parseAmount, today, dayLabel, listOf } from './format.js';
 import { icon } from './icons.js';
 import { esc, save, saveWithUndo, share, toast, changed, boneRows } from './ui.js';
 import { openForm, textField, amountField } from './fields.js';
@@ -20,6 +20,7 @@ const blank = () => ({ place: '', date: null, items: [], charges: [], total: nul
 
 let photo = null; // the picture, only while the app is open
 let reading = null; // { text, done } while a photo is being read
+let turn = 0; // which photo is being read, so that a stopped one can't answer for the next
 let removing = false; // tapping a name takes it off the list
 let typed = null; // words typed but not saved yet
 
@@ -44,7 +45,6 @@ function remove(list, id) { // an item or a charge
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') keep(); });
 
 const nameOf = (who) => (who === 'me' ? 'You' : who);
-const list = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 // Everything that follows from the bill and the text.
 function work() {
@@ -136,6 +136,7 @@ function addsUp(bill) {
   const gap = gapOf(bill);
   const says = `<button type="button" class="link" data-do="bill-total">${bill.total ? 'Change the total' : 'Add the total'}</button>`;
   if (!bill.items.length) return '<p class="adds-up">No items yet.</p>';
+  if (toPay(bill) <= 0) return `<div class="adds-up"><p class="bad">The discounts come to ${toPay(bill) ? 'more than' : 'as much as'} the bill, so there is nothing to share. Check them above.</p></div>`;
   if (!bill.total) return `<p class="adds-up">These add up to ${money(sum)}. ${says}</p>`;
   if (Math.abs(gap) <= 100) return `<p class="adds-up good">${icon('check')}<span>Adds up to ${money(bill.total)}, the same as the bill.</span></p>`;
   return `<div class="adds-up"><p class="bad">The bill says ${money(bill.total)}, but these add up to ${money(sum)}.</p>
@@ -164,7 +165,7 @@ function questions() {
   if (!bill.text.trim() || !bill.items.length) return '';
   const out = [];
   for (const u of said.unsure) {
-    const who = u.who.length ? list(u.who.map(nameOf)).replace(/^You$/, 'you') : 'they';
+    const who = u.who.length ? listOf(u.who.map(nameOf)).replace(/^You$/, 'you') : 'they';
     out.push(`<p>Which “${esc(u.text)}” did ${esc(who)} have?</p>
       <div class="picks">${[...new Set(u.options)].map((name) => pick(name, { do: 'bill-which', id: `${u.at}-${u.end}-${name}` })).join('')}</div>`);
   }
@@ -194,6 +195,7 @@ function sharesPart() {
   const { bill, shares, everyone, payer } = work();
   if (!shares.people.length) return '';
   const extra = bill.charges.length || Math.abs(shares.pay - bill.items.reduce((n, x) => n + x.amount, 0)) > 0;
+  const ready = shares.done && shares.pay > 0;
   const people = [...shares.people].sort((a, b) => (b.who === 'me') - (a.who === 'me'));
   return `<section>
       <h2>${shares.done ? 'Each person’s share' : 'So far'}</h2>
@@ -206,8 +208,8 @@ function sharesPart() {
       <label class="field"><span>Who paid</span><select id="bill-payer">
         ${[...new Set(['me', ...everyone])].map((w) => `<option value="${esc(w)}" ${w === payer ? 'selected' : ''}>${esc(nameOf(w))}</option>`).join('')}</select></label>
       <div class="stack">
-        <button type="button" class="button" data-do="bill-save" ${shares.done ? '' : 'disabled'}>Save</button>
-        <button type="button" class="button quiet" data-do="bill-send" ${shares.done ? '' : 'disabled'}>Send everyone their share</button>
+        <button type="button" class="button" data-do="bill-save" ${ready ? '' : 'disabled'}>Save</button>
+        <button type="button" class="button quiet" data-do="bill-send" ${ready ? '' : 'disabled'}>Send everyone their share</button>
       </div>
       ${shares.done ? '' : '<p class="hint">Once everything on the bill has been claimed, you can save it.</p>'}
     </section>`;
@@ -246,6 +248,8 @@ async function readFile(input) {
   const [file] = input.files;
   input.value = '';
   if (!file) return;
+  turn += 1;
+  const mine = turn;
   photo = null;
   show('Opening the picture…', 0);
   changed();
@@ -263,7 +267,7 @@ async function readFile(input) {
   } catch (error) {
     problem = error.message;
   }
-  if (!reading) return; // stopped meanwhile
+  if (mine !== turn) return; // stopped meanwhile
   reading = null;
   if (rows) {
     const found = readBill(rows);
@@ -430,7 +434,7 @@ export const billActions = {
   'bill-camera': () => document.getElementById('bill-camera').click(),
   'bill-gallery': () => document.getElementById('bill-gallery').click(),
   'bill-type': typeBill,
-  'bill-stop': () => { reading = null; photo = null; stopReading(); changed(); },
+  'bill-stop': () => { turn += 1; reading = null; photo = null; stopReading(); changed(); },
   'bill-item': openItem,
   'bill-charge': openCharge,
   'bill-total': openTotal,

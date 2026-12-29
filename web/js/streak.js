@@ -2,14 +2,13 @@
 // made, not the day it is for, so filling in old dates can't make a streak. One missed day a week is free.
 
 import { state } from './store.js';
-import { today, isoDate, shiftDay, weekday, monthOf } from './format.js';
+import { today, isoDate, shiftDay, weekday, monthOf, daysText } from './format.js';
 import { openSheet, save, toast } from './ui.js';
 import { sticker } from './mascots.js';
 
 export const MARKS = [3, 7, 30, 100, 365];
 const START = Date.UTC(2020, 0, 1); // before the app, so not a real time
 
-const daysText = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
 const inRow = (n) => `${daysText(n)}${n > 1 ? ' in a row' : ''}`;
 
 // The day an entry was written down. Ones that added themselves don't count.

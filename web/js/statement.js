@@ -1,10 +1,8 @@
 // Reads a bank statement saved as CSV. The file never leaves the phone.
 
-import { state, newId, fallbackCategory } from './store.js';
-import { isRealDate, today, parseAmount } from './format.js';
+import { state, category, newId, fallbackCategory } from './store.js';
+import { MONTHS, isRealDate, today, parseAmount } from './format.js';
 import { guessCategory } from './parse.js';
-
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 // ---- the file ----
 
@@ -189,12 +187,15 @@ function markRecorded(found) {
   }
 }
 
+// Where a row goes. Its category may have been deleted since the file was read.
+export const placeOf = (row) => (category(row.category)?.kind === row.kind ? row.category : fallbackCategory(row.kind));
+
 // Saves the chosen rows. Cash taken out moves between accounts and is not spending.
 export function addRows(s, rows) {
   const now = Date.now();
   rows.forEach((r, i) => {
     const common = { id: newId(), amount: r.amount, date: r.date, created: now + i, ref: r.ref };
     if (r.withdrawal) s.transfers.push({ ...common, to: 'cash' });
-    else s.entries.push({ ...common, kind: r.kind, category: r.category, method: r.method, note: r.note });
+    else s.entries.push({ ...common, kind: r.kind, category: placeOf(r), method: r.method, note: r.note });
   });
 }

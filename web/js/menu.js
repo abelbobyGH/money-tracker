@@ -9,6 +9,7 @@ import { THEMES, MODES } from './themes.js';
 const mac = /Mac|iP(hone|ad|od)/.test(navigator.platform);
 const COMMAND = mac ? '⌘' : 'Ctrl ';
 const keyboard = matchMedia('(hover: hover) and (pointer: fine)');
+export const hasKeys = () => keyboard.matches;
 
 const TAB_KEYS = ['', 'history', 'insights', 'more'];
 // Address, icon, name, and other words someone might look for.
@@ -180,6 +181,7 @@ const SHORTCUTS = [
 export const openKeys = () => openSheet(`
   <h2>Keyboard shortcuts</h2>
   <dl class="keys">${SHORTCUTS.map(([keys, what]) => `<div><dt>${what}</dt><dd>${(keys.includes(COMMAND) ? [keys] : keys.split(' ')).map((k) => `<kbd>${k}</kbd>`).join(' ')}</dd></div>`).join('')}</dl>
+  ${state.keys ? '' : '<p>The ones that are a single key are turned off in Settings.</p>'}
   <button type="button" class="button quiet wide" data-close>Close</button>`, { label: 'Keyboard shortcuts', className: 'small at-once' });
 
 // `act` does one of the things app.js knows by name. `month` moves by one, where there are months.
@@ -200,7 +202,7 @@ export function startKeys(act, { month, find }) {
       }
       return;
     }
-    if (e.repeat || (e.shiftKey && key.startsWith('arrow')) || e.target.closest('input, select, textarea') || document.querySelector('.sheet[open]')) return;
+    if (!state.keys || e.repeat || (e.shiftKey && key.startsWith('arrow')) || e.target.closest('input, select, textarea') || document.querySelector('.sheet[open]')) return;
     const run = {
       n: () => act('add'),
       v: () => act('peek'),

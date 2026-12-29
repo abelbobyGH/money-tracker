@@ -39,3 +39,10 @@ html[data-theme="coco"] body, .was[data-theme="coco"] { --card: 0 0.375rem 1.25r
 
 :is(html[data-theme="coco"] body > nav, .was[data-theme="coco"] nav) .add { width: 4rem; height: 4rem; border-radius: 50%; corner-shape: round; background: var(--button); color: var(--on-button); box-shadow: 0 0.25rem 0.75rem rgb(74 34 10 / 0.3); translate: 0 -0.75rem; }
 :is(html[data-theme="coco"] body > nav, .was[data-theme="coco"] nav) .add::after { right: -0.75rem; top: -0.625rem; }
+
+/* Large text: see the end of css/app.css. */
+@media (max-width: 18.5rem) {
+  :is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) .top { flex-wrap: wrap; row-gap: 0.25rem; }
+  :is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) .band .hello { width: auto; margin: 0; }
+  :is(html[data-theme="coco"] body > main, .was[data-theme="coco"] main) :is(.band .sticker, .band .hello .sticker, .band.short .sticker) { width: auto; height: min(7.25rem, 30vw); }
+}
