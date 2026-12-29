@@ -14,7 +14,7 @@ import { nextDate, monthlyCost } from './repeat.js';
 import { yearFacts } from './year.js';
 import { THEMES } from './themes.js';
 import { modeChoice } from './looks.js';
-import { sticker, nap, mascotName } from './mascots.js';
+import { sticker, nap } from './mascots.js';
 import { view, percent, shareOf, entryRow, repeatRow, backTop, peek, amountLabel } from './screens.js';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -31,36 +31,41 @@ export function more() {
   const aside = state.goals.reduce((n, g) => n + goalProgress(g).saved, 0);
   const cash = expected('cash');
   const bank = expected('bank');
-  const link = (href, name, title, under) => `<li><a class="row" href="${href}">
-    <span class="tile">${icon(name)}</span>
-    <span class="row-text"><b>${title}</b><small>${under}</small></span>${icon('right')}</a></li>`;
-  const deed = (what, name, title, under) => `<li><button type="button" class="row" data-do="${what}" aria-haspopup="dialog">
-    <span class="tile">${icon(name)}</span>
-    <span class="row-text"><b>${title}</b><small>${under}</small></span>${icon('right')}</button></li>`;
+  // A place to go or something to open. What it says on the right is only ever a figure or a choice of yours.
+  const open = (to, look, inside) => (to.startsWith('#') ? `<a class="${look}" href="${to}">${inside}</a>`
+    : `<button type="button" class="${look}" data-do="${to}" aria-haspopup="dialog">${inside}</button>`);
+  const card = (to, name, title, under) => `<li>${open(to, 'more-card', `${icon(name)}<b>${title}</b><small>${under}</small>`)}</li>`;
+  const row = (to, name, title, side = '') => `<li>${open(to, 'row', `<span class="tile">${icon(name)}</span>
+    <span class="row-text"><b>${title}</b>${side ? `<span class="row-side">${side}</span>` : ''}</span>${icon('right')}`)}</li>`;
+  const group = (title, rows) => `<section class="more-group"><h2>${title}</h2><ul class="rows">${rows.join('')}</ul></section>`;
   return `
     <header class="band"><div class="band-top"><h1 tabindex="-1">More</h1><span class="band-tools"><button type="button" class="icon-button" data-do="menu" aria-label="Find anything">${icon('search')}</button>${peek()}</span></div></header>
-    <section><h2>How you are doing</h2><ul class="rows">
-      ${deed('streak', 'check', 'Streak', streakText(streak()))}
-      ${deed('forecast', 'chart', 'Month-end forecast', forecastText())}
-      ${deed('story', 'play', 'Monthly story', storyText())}
-      ${link('#/year', 'star', 'Year in review', `Your ${today().slice(0, 4)} so far`)}
+    <section class="bare"><h2 class="sr">How you are doing</h2><ul class="more-cards">
+      ${card('streak', 'check', 'Streak', streakText(streak()))}
+      ${card('forecast', 'chart', 'Month-end forecast', forecastText())}
+      ${card('story', 'play', 'Monthly story', storyText())}
+      ${card('#/year', 'star', 'Year in review', `Your ${today().slice(0, 4)} so far`)}
     </ul></section>
-    <section><ul class="rows">
-      <li><button type="button" class="row" data-do="tour"><span class="tile">${icon('guide')}</span>
-        <span class="row-text"><b>Take the tour</b><small>${mascotName()} shows you around</small></span>${icon('right')}</button></li>
-      ${link('#/budget', 'gauge', 'Budget', state.budget ? `${money(state.budget)} a month` : 'Set a monthly budget and limits')}
-      <li><button type="button" class="row" data-do="categories"><span class="tile">${icon('tag')}</span>
-        <span class="row-text"><b>Categories</b><small>Add, rename, delete and pick icons</small></span>${icon('right')}</button></li>
-      ${link('#/repeats', 'repeat', 'Repeating entries', state.repeats.length ? `${plural(state.repeats.length, 'entry', 'entries')}, about ${money(monthlyCost())} a month` : 'Rent, recharges and subscriptions')}
-      ${link('#/friends', 'people', 'Friends', toYou || byYou ? [toYou && `${money(toYou)} owed to you`, byYou && `you owe ${money(byYou)}`].filter(Boolean).join(', ') : 'Split bills and settle up')}
-      ${link('#/bill', 'receipt', 'Split a bill', state.bill ? 'Carry on with the one you started' : 'From a photo, by what each person had')}
-      ${link('#/goals', 'flag', 'Savings goals', state.goals.length ? `${money(aside)} put aside` : 'Save up for something')}
-      ${link('#/trips', 'plane', 'Trips and events', state.trips.length ? plural(state.trips.length, 'trip or event', 'trips and events') : 'See what a trip cost in total')}
-      ${link('#/balances', 'wallet', 'Cash and bank', cash === null && bank === null ? 'Check nothing is missing' : [cash !== null && `${money(cash)} cash`, bank !== null && `${money(bank)} in bank`].filter(Boolean).join(', '))}
-      ${link('#/import', 'load', 'Import a bank statement', 'Add what you missed from a CSV file')}
-      ${link('#/theme', 'palette', 'Theme', THEMES.find((t) => t.id === state.theme).name)}
-      ${link('#/settings', 'sliders', 'Settings', 'Backup, currency and sharing')}
-    </ul></section>`;
+    ${group('Plan', [
+      row('#/budget', 'gauge', 'Budget', state.budget && `${money(state.budget)} a month`),
+      row('categories', 'tag', 'Categories'),
+      row('#/repeats', 'repeat', 'Repeating entries', state.repeats.length && `${money(monthlyCost())} a month`),
+      row('#/goals', 'flag', 'Savings goals', state.goals.length && `${money(aside)} saved`),
+    ])}
+    ${group('With friends', [
+      row('#/bill', 'receipt', 'Split a bill', state.bill && 'Carry on'),
+      row('#/friends', 'people', 'Friends', toYou && byYou ? `Owed ${money(toYou)}, owe ${money(byYou)}` : toYou ? `${money(toYou)} owed to you` : byYou && `You owe ${money(byYou)}`),
+      row('#/trips', 'plane', 'Trips and events', state.activeTrip ? esc(trip(state.activeTrip).name) : ''),
+    ])}
+    ${group('Accounts', [
+      row('#/balances', 'wallet', 'Cash and bank', cash !== null || bank !== null ? money((cash || 0) + (bank || 0)) : ''),
+      row('#/import', 'load', 'Import a bank statement'),
+    ])}
+    ${group('App', [
+      row('#/theme', 'palette', 'Theme', THEMES.find((t) => t.id === state.theme).name),
+      row('#/settings', 'sliders', 'Settings and backup'),
+      row('tour', 'guide', 'Take the tour'),
+    ])}`;
 }
 
 // ---- Theme ----
