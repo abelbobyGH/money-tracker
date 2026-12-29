@@ -2,11 +2,10 @@
 // and charges, and does the sums. js/who.js reads who had what, js/scan.js reads the photo.
 
 import { newId } from './store.js';
-import { today, isRealDate, shiftDay } from './format.js';
+import { MONTHS, today, isRealDate, shiftDay } from './format.js';
 
 // ---- reading a bill's text ----
 
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const BEST_TOTAL = /grand|\bnet\b|payable|to ?pay|bill (amount|total)|amount due|total due|final/;
 const SUBTOTAL = /sub ?-?total|item ?total|food total|gross|taxable|total (qty|quantity|items?|value)|(qty|items?) total/;
 const TOTAL = /tota[l1i]|payable|to ?pay|net am|bill am|amount due/;

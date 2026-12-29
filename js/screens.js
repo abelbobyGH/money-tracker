@@ -9,7 +9,8 @@ import {
   dayInText, isRealDate,
 } from './format.js';
 import { icon } from './icons.js';
-import { esc } from './ui.js';
+import { esc, openSheet } from './ui.js';
+import { hasKeys } from './menu.js';
 import { billsLeft, comingUp } from './repeat.js';
 import { calendar } from './calendar.js';
 import { parseLine } from './parse.js';
@@ -45,7 +46,7 @@ export const amountLabel = (text) => `<p class="hero-label">${text}${peek('peek'
 const monthPicker = () => `
   <div class="month-picker">
     <button type="button" class="icon-button" data-month="-1" aria-label="Previous month" title="Previous month (←)" aria-keyshortcuts="ArrowLeft">${icon('left')}</button>
-    <h1 tabindex="-1" aria-live="polite">${monthName(view.month)}</h1>
+    <h1 tabindex="-1">${monthName(view.month)}</h1>
     <button type="button" class="icon-button" data-month="1" aria-label="Next month" title="Next month (→)" aria-keyshortcuts="ArrowRight">${icon('right')}</button>
   </div>`;
 
@@ -129,12 +130,25 @@ export function homePose() {
 const hello = () => `<button type="button" class="hello" data-do="pet" data-id="${mood()}" aria-label="${mascotName()}">${sticker(homePose())}</button>`;
 
 // The month's name, which opens a list of earlier months.
+const earlierMonths = () => [...new Set(state.entries.map((e) => monthOf(e.date)))].filter((m) => m < now()).sort().reverse();
 function monthJump(month) {
-  const earlier = [...new Set(state.entries.map((e) => monthOf(e.date)))].filter((m) => m < month).sort().reverse();
   const title = `<h1 tabindex="-1">${monthName(month)}</h1>`;
-  if (!earlier.length) return `<div class="month-jump">${title}</div>`;
-  return `<div class="month-jump">${title}${icon('down')}<select id="month-jump" aria-label="See another month">
-    <option value="">${monthName(month)}</option>${earlier.map((m) => `<option value="${m}">${monthName(m)}</option>`).join('')}</select></div>`;
+  if (!earlierMonths().length) return `<div class="month-jump">${title}</div>`;
+  return `<div class="month-jump">${title}${icon('down')}<button type="button" data-do="months" aria-haspopup="dialog" aria-label="${monthName(month)}, see another month"></button></div>`;
+}
+// `done` gets the month that was picked.
+export function openMonths(done) {
+  const dialog = openSheet(`
+    <h2 tabindex="-1" autofocus>Earlier months</h2>
+    <ul class="rows">${earlierMonths().map((m) => `<li><button type="button" class="row" data-pick="${m}">
+      <span class="row-text"><b>${monthName(m)}</b></span><span class="row-side">${money(spentIn(m))} spent</span>${icon('right')}</button></li>`).join('')}</ul>
+    <div class="sheet-actions one"><button type="button" class="button quiet" data-close>Close</button></div>`, { label: 'Earlier months', className: 'months' });
+  dialog.addEventListener('click', (e) => {
+    const { pick } = e.target.closest('button')?.dataset || {};
+    if (!pick || !dialog.open) return;
+    dialog.close();
+    done(pick);
+  });
 }
 
 // Coco walks along the budget bar, nose at the last rupee spent. `at` is how far along, from 0 to 1.
@@ -270,10 +284,12 @@ export function history() {
 // a page at a time, in whole days. `view.shown` is how many more were asked for.
 export const PAGE = 60;
 
+export const shownEntries = () => (view.query.trim() ? search(view.query) : entriesIn(view.month))
+  .filter((e) => !view.category || e.category === view.category);
+
 export function historyList() {
   const searching = view.query.trim() !== '';
-  const entries = (searching ? search(view.query) : entriesIn(view.month))
-    .filter((e) => !view.category || e.category === view.category);
+  const entries = shownEntries();
   const spent = sum(entries, 'expense');
   const received = sum(entries, 'income');
 
@@ -471,6 +487,10 @@ export function settings({ canInstall, installed, kept }) {
     ${canBuzz() ? `<section>
       <h2>Vibration</h2>
       <label class="check"><input type="checkbox" id="buzz" ${state.buzz ? 'checked' : ''}><span>Vibrate lightly on taps</span></label>
+    </section>` : ''}
+    ${hasKeys() ? `<section>
+      <h2>Keyboard</h2>
+      <label class="check"><input type="checkbox" id="keys" ${state.keys ? 'checked' : ''}><span>Single-key shortcuts, such as N for a new entry</span></label>
     </section>` : ''}
     <section>
       <h2>Share Kudukka</h2>

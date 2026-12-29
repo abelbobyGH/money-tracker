@@ -14,9 +14,9 @@ export const amountField = (name, label, value, hint = '') => `
     ${hintLine(hint)}
   </label>`;
 
-export const textField = (name, label, value = '', { max = 24, hint = '', extra = '' } = {}) => `
+export const textField = (name, label, value = '', { max = 24, hint = '', extra = '', auto = 'off' } = {}) => `
   <label class="field"><span>${esc(label)}</span>
-    <input name="${name}" maxlength="${max}" autocomplete="off" enterkeyhint="done" value="${esc(value)}" ${extra}>${hintLine(hint)}</label>`;
+    <input name="${name}" maxlength="${max}" autocomplete="${auto}" enterkeyhint="done" value="${esc(value)}" ${extra}>${hintLine(hint)}</label>`;
 
 export const dateField = (name, label, value) => `
   <label class="field"><span>${esc(label)}</span><input type="date" name="${name}" value="${value}" required></label>`;
@@ -32,13 +32,16 @@ export const tidyWhileTyping = (input) => input.addEventListener('input', () => 
   input.setSelectionRange(at, at);
 });
 
+// The title of a sheet that has Delete where Cancel usually is.
+export const withCancel = (title) => `<header class="sheet-title"><h2 tabindex="-1" autofocus>${esc(title)}</h2><button type="button" class="text-button" data-close>Cancel</button></header>`;
+
 // `onSubmit` gets the form's fields and an id for whatever the sheet makes. It returns a
 // sentence to show as an error, false to stay open, or anything else to close. If it takes a while it returns a promise of
 // one of those, and the button says `busy` until then.
 export function openForm({ title, intro = '', body, yes = 'Save', busy = yes, remove = '', focus = '', keep = true, onSubmit, onRemove }) {
   const dialog = openSheet(`
     <form novalidate>
-      <h2>${esc(title)}</h2>
+      ${remove ? withCancel(title) : `<h2>${esc(title)}</h2>`}
       ${intro ? `<p class="intro">${esc(intro)}</p>` : ''}
       ${body}
       <p class="error" role="alert"></p>

@@ -33,13 +33,32 @@ export const undo = () => [...document.querySelectorAll('#toast.show button')].f
 const bar = document.getElementById('toast');
 let toastTimer;
 let toastTime = 0;
+let waits = false; // a message with a button has been up long enough, and leaves at the next tap elsewhere
 const holdToast = () => clearTimeout(toastTimer);
-const timeToast = () => { holdToast(); toastTimer = setTimeout(hideToast, toastTime); };
-// It does not leave while someone is reaching for its button.
+// One with a button is never taken away while someone may still want it. It stays until they do something else.
+const timeToast = () => { holdToast(); toastTimer = setTimeout(() => { if (bar.querySelector('button')) waits = true; else hideToast(); }, toastTime); };
 for (const type of ['pointerenter', 'focusin']) bar?.addEventListener(type, holdToast);
 for (const type of ['pointerleave', 'focusout']) bar?.addEventListener(type, timeToast);
+document.addEventListener('click', (e) => { if (waits && !bar.contains(e.target)) hideToast(); }, true);
+window.addEventListener('hashchange', () => { if (waits) hideToast(); });
+
+const openSheets = () => [...document.querySelectorAll('.sheet[open]')];
+
+// Nothing outside an open sheet can be tapped, so the message goes into the one on top, and back again.
+function placeToast() {
+  const place = openSheets().at(-1) || document.body;
+  if (bar.parentElement !== place) place.append(bar);
+  if (!bar.showPopover) return;
+  if (place === document.body) bar.removeAttribute('popover');
+  else {
+    bar.popover = 'manual';
+    if (bar.matches(':popover-open')) bar.hidePopover();
+    bar.showPopover(); // over everything, wherever the sheet is
+  }
+}
 
 export function toast(message, action) {
+  placeToast();
   bar.textContent = message;
   if (action) {
     const button = document.createElement('button');
@@ -49,17 +68,31 @@ export function toast(message, action) {
     bar.append(button);
   }
   bar.classList.add('show');
+  waits = false;
   toastTime = (action ? 6000 : 2500) + message.length * 40;
   timeToast();
 }
 function hideToast() {
   holdToast();
+  waits = false;
   bar.classList.remove('show');
 }
 
-const answers = (dialog) => JSON.stringify([...dialog.querySelectorAll('form')].map((form) => [...new FormData(form)]));
-const openSheets = () => [...document.querySelectorAll('.sheet[open]')];
+// Tells a screen reader about something that changed on the page, such as how many entries were found.
+export const say = (words) => { const place = document.getElementById('says'); if (place) place.textContent = words; };
 
+// Finds a control again after its part of the page has been drawn anew, or else the title of the screen.
+export function wayBackTo(el) {
+  const choice = el?.type === 'radio' || el?.type === 'checkbox';
+  const names = [...(el?.attributes || [])].filter(({ name }) => /^(data-[\w-]+|id|name|href)$/.test(name) || (choice && name === 'value'));
+  const same = names.length ? `${el.tagName.toLowerCase()}${names.map(({ name, value }) => `[${name}="${CSS.escape(value)}"]`).join('')}` : '';
+  return () => {
+    const again = el?.isConnected ? el : (same && document.querySelector(`#app ${same}, nav ${same}`)) || document.querySelector('#app h1');
+    again?.focus({ preventScroll: true });
+  };
+}
+
+const answers = (dialog) => JSON.stringify([...dialog.querySelectorAll('form')].map((form) => [...new FormData(form)]));
 // Closes a sheet by leaving it: a tap outside, a pull down, Escape or the phone's back gesture.
 function leave(dialog) {
   dialog.leaving = true;
@@ -105,6 +138,7 @@ export function openSheet(html, { label, className = '', keep = false }) {
   });
   dialog.addEventListener('cancel', (e) => { if (e.target === dialog) dialog.leaving = true; });
   let opened = performance.now();
+  const goBack = wayBackTo(document.activeElement);
   let last = null; // where the person was typing
   dialog.addEventListener('focusin', (e) => { last = e.target; });
   let before = '';
@@ -114,6 +148,14 @@ export function openSheet(html, { label, className = '', keep = false }) {
     const lost = keep && dialog.leaving && !openSheets().length && answers(dialog) !== before;
     dialog.leaving = false;
     freePage();
+    if (dialog.contains(bar)) { // a message shown just before it closed stays up
+      const shown = bar.classList.contains('show');
+      placeToast();
+      bar.classList.toggle('show', shown);
+    }
+    // Saving draws the page anew, and with it the button this was opened from.
+    const at = document.activeElement;
+    if ((at === document.body || dialog.contains(at)) && !openSheets().length) goBack();
     setTimeout(() => { if (!dialog.open) dialog.remove(); }, 300);
     if (!lost) return;
     toast('Closed without saving', {

@@ -72,7 +72,13 @@ export function tidyAmount(text) {
 export const amountForEditing = (minor) =>
   tidyAmount(minor % 100 === 0 ? String(minor / 100) : (minor / 100).toFixed(2));
 
+// "Anu, Ravi and Joel"
+export const listOf = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
 // ---- dates ----
+
+export const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+export const daysText = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 const pad = (n) => String(n).padStart(2, '0');
 export const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -126,13 +132,13 @@ export const monthsBetween = (from, to) => {
 };
 export const monthShort = (month) => show(month, { month: 'short' });
 
+// "Tuesday 29 December", whatever day it is.
+export const fullDay = (date) => show(date, { weekday: 'long', day: 'numeric', month: 'long', ...(thisYear(date) ? {} : { year: 'numeric' }) });
+
 export function dayLabel(date, { long = false } = {}) {
   if (date === today()) return 'Today';
   if (date === shiftDay(today(), -1)) return 'Yesterday';
-  const year = thisYear(date) ? {} : { year: 'numeric' };
-  return show(date, long
-    ? { weekday: 'long', day: 'numeric', month: 'long', ...year }
-    : { day: 'numeric', month: 'short', ...year });
+  return long ? fullDay(date) : show(date, { day: 'numeric', month: 'short', ...(thisYear(date) ? {} : { year: 'numeric' }) });
 }
 
 // The same label for the middle of a sentence: "from yesterday", "from 3 Dec".

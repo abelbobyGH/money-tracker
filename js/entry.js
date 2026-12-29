@@ -1,7 +1,7 @@
 // The sheet for adding or changing one entry, or the entry a repeat adds.
 
 import {
-  state, categoriesOf, category, fallbackCategory, trip, newId, takeOut, spentIn, groupTotals, entriesIn, METHODS, EVERY,
+  state, categoriesOf, category, fallbackCategory, trip, newId, addOnce, takeOut, spentIn, groupTotals, entriesIn, METHODS, EVERY,
 } from './store.js';
 import {
   money, realMoney, symbol, parseAmount, tidyAmount, amountForEditing, today, dayLabel, dayInText, isRealDate, monthOf,
@@ -28,7 +28,8 @@ const blank = () => ({
   ...(state.activeTrip ? { trip: state.activeTrip } : {}),
 });
 
-export const addEntry = (preset = {}) => openSheetFor({ draft: { ...blank(), ...preset } });
+// `newTrip` is a trip named in a line on Home, made only if the entry is saved. `closed` hears whether it was.
+export const addEntry = (preset = {}, more = {}) => openSheetFor({ draft: { ...blank(), ...preset }, ...more });
 export const changeEntry = (id) => {
   const existing = state.entries.find((e) => e.id === id);
   if (existing) openSheetFor({ draft: { ...existing }, existing });
@@ -39,11 +40,12 @@ export const changeRepeat = (id) => {
 };
 export const addRepeat = () => openSheetFor({ draft: { ...blank(), trip: undefined }, every: 'month' });
 
-function openSheetFor({ draft, existing = null, rule = null, every = '' }) {
+function openSheetFor({ draft, existing = null, rule = null, every = '', newTrip = null, closed = null }) {
   if (document.querySelector('.entry[open]')) return;
   const repeating = !!(rule || every);
   const title = rule ? 'Change repeating entry' : every ? 'New repeating entry' : existing ? 'Change entry' : 'Add an entry';
   let sharing = splitChoices(draft);
+  let saved = false;
 
   const dialog = openSheet(`
     <form novalidate>
@@ -85,6 +87,7 @@ function openSheetFor({ draft, existing = null, rule = null, every = '' }) {
       <button class="button wide" type="submit">${existing || rule ? 'Save changes' : 'Save'}<kbd>Enter</kbd></button>
     </form>`, { label: title, className: 'entry', keep: true });
 
+  dialog.addEventListener('close', () => closed?.(saved));
   const key = newId(); // for the repeat, if this makes one
   const form = dialog.querySelector('form');
   const { amount, date, method, note } = form.elements;
@@ -124,7 +127,7 @@ function openSheetFor({ draft, existing = null, rule = null, every = '' }) {
     const select = form.elements.trip;
     if (!select) return;
     select.innerHTML = `<option value="">No trip</option>
-      ${state.trips.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}
+      ${[...state.trips, ...(newTrip ? [newTrip] : [])].map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}
       <option value="new">New trip…</option>`;
     select.value = draft.trip || '';
     select.closest('.pill').classList.toggle('on', !!draft.trip);
@@ -197,6 +200,9 @@ function openSheetFor({ draft, existing = null, rule = null, every = '' }) {
   pad.addEventListener('contextmenu', (e) => e.preventDefault()); // from a long press
 
   // ---- everything else ----
+  let stepping = false;
+  form.addEventListener('keydown', (e) => { stepping = !e.altKey && (/^(Arrow|Home|End|Page)/.test(e.key) || e.key.length === 1) && e.key !== ' '; });
+  form.addEventListener('pointerdown', () => { stepping = false; });
   form.addEventListener('change', (e) => {
     const { name, value } = e.target;
     if (name === 'kind') {
@@ -209,7 +215,8 @@ function openSheetFor({ draft, existing = null, rule = null, every = '' }) {
     if (name === 'date') showDate();
     if (name === 'every') e.target.closest('.pill').classList.toggle('on', !!value);
     if (name === 'trip') {
-      if (value === 'new') openTrip(null, (id) => { draft.trip = id; showTrips(); });
+      // Arrow keys pass over "New trip" on their way through a closed list, so there it opens nothing.
+      if (value === 'new') { if (!stepping) openTrip(null, (id) => { draft.trip = id; showTrips(); }); }
       else if (value) draft.trip = value;
       else delete draft.trip;
       showTrips();
@@ -281,26 +288,28 @@ function openSheetFor({ draft, existing = null, rule = null, every = '' }) {
     if (share) Object.assign(entry, share);
 
     const message = repeating || form.elements.every.value
-      ? saveRepeat(entry, form.elements.every.value, { rule, existing, key, keepEntry: !repeating })
-      : saveEntry(entry, existing);
+      ? saveRepeat(entry, form.elements.every.value, { rule, existing, key, keepEntry: !repeating, newTrip })
+      : saveEntry(entry, existing, newTrip);
     if (message) {
+      saved = true;
       dialog.close();
       toast(message);
     }
   });
 }
 
-const put = (s, entry) => {
+const put = (s, entry, newTrip) => {
+  if (newTrip && entry.trip === newTrip.id) addOnce(s.trips, newTrip);
   s.entries = s.entries.filter((x) => x.id !== entry.id);
   s.entries.push(entry);
   s.lastMethod = entry.method;
 };
 
-export function saveEntry(entry, existing = null) {
-  return save((s) => put(s, entry)) && savedMessage(entry, existing);
+export function saveEntry(entry, existing = null, newTrip = null) {
+  return save((s) => put(s, entry, newTrip)) && savedMessage(entry, existing);
 }
 
-function saveRepeat(entry, every, { rule, existing, key, keepEntry }) {
+function saveRepeat(entry, every, { rule, existing, key, keepEntry, newTrip }) {
   const { kind, amount, category: id, method, note, date } = entry;
   const later = date > today();
   const ok = save((s) => {
@@ -314,7 +323,7 @@ function saveRepeat(entry, every, { rule, existing, key, keepEntry }) {
     }
     // This entry is the first one. A future one is left for the repeat to add on its day.
     const first = keepEntry && (!later || existing);
-    if (first) put(s, entry);
+    if (first) put(s, entry, newTrip);
     s.repeats.push({ id: key, ...next, start: date, last: first ? date : null });
   });
   if (!ok) return '';

@@ -2,8 +2,10 @@
 
 let worker = null;
 let giveUp = null;
+let turn = 0; // goes up when a photo is stopped or another one starts
 
 export function stopReading() {
+  turn += 1;
   worker?.terminate(); // frees the memory the models take, too
   worker = null;
   giveUp?.(null);
@@ -24,6 +26,7 @@ function preview(bitmap) {
 // it is: 'load' (only slow the first time), 'find' or 'read'. `onPicture` gets the preview.
 export async function readPhoto(file, { onStep, onPicture }) {
   stopReading();
+  const mine = turn;
   if (!('OffscreenCanvas' in window)) throw new Error('This browser is too old to read pictures. Paste or type the text instead.');
   let bitmap;
   try {
@@ -31,6 +34,7 @@ export async function readPhoto(file, { onStep, onPicture }) {
   } catch {
     throw new Error('That file could not be opened as a picture.');
   }
+  if (mine !== turn) { bitmap.close(); return null; } // stopped while it was opening
   onPicture(preview(bitmap));
   return new Promise((resolve, reject) => {
     giveUp = resolve;

@@ -1,15 +1,12 @@
 // The sheet for sharing one bill with friends.
 
 import { state, person, newId } from './store.js';
-import { realMoney, parseAmount, tidyAmount, amountForEditing } from './format.js';
+import { realMoney, parseAmount, amountForEditing, listOf } from './format.js';
 import { resolveSplit } from './ledger.js';
 import { tidyWhileTyping } from './fields.js';
 import { esc, openSheet, save } from './ui.js';
 
-export const nameList = (ids) => {
-  const names = ids.map((id) => person(id).name);
-  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-};
+export const nameList = (ids) => listOf(ids.map((id) => person(id).name));
 
 // Calls `done` with the choices, or with null when the bill is no longer shared.
 export function openSplit(total, current, done) {

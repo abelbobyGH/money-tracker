@@ -24,6 +24,7 @@ html {
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
+  scroll-padding-bottom: calc(var(--nav) + var(--safe-bottom) + 0.5rem); /* what a keyboard goes to is not left under the bar */
   background: var(--ground);
 }
 body {
@@ -65,6 +66,7 @@ button, nav a, .segments, .category-grid, .icon-choice, .keypad {
   -webkit-touch-callout: none;
 }
 a { color: inherit; }
+::placeholder { color: var(--soft); opacity: 1; }
 :focus-visible { outline: 2px solid var(--bar); outline-offset: 2px; }
 .band :focus-visible { outline-color: var(--mark); }
 .sr {
@@ -189,9 +191,7 @@ a { color: inherit; }
 /* The month on the home screen opens a list of earlier months. */
 .month-jump { position: relative; display: inline-flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; }
 .month-jump .icon { width: 1.125rem; height: 1.125rem; stroke-width: 2.25; }
-.month-jump select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.month-jump:has(select:focus-visible) { outline: 2px solid var(--mark); outline-offset: 2px; border-radius: 0.5rem; }
-.month-jump option { background: var(--page); color: var(--ink); }
+.month-jump button { position: absolute; inset: 0; border-radius: 0.5rem; }
 
 /* A small view of the place the theme is named after, fading into the band. It starts under
    the phone's status bar, and fades in from the top only where there is one. */
@@ -299,8 +299,8 @@ div.stack { margin-top: 1rem; }
   color: var(--bar);
 }
 .row-text { flex: 1; min-width: 0; }
-.row-text > b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.row-text > small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.row-text > b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.3; overflow-wrap: anywhere; }
+.row-text > small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere; }
 .row-amount { font-weight: 550; white-space: nowrap; }
 .row-amount.income { color: var(--good); }
 .row-side { color: var(--soft); }
@@ -424,7 +424,6 @@ div.stack { margin-top: 1rem; }
   pointer-events: none;
 }
 .quick::before { left: -0.375rem; top: -0.6875rem; }
-.quick input::placeholder { color: var(--soft); opacity: 1; }
 .quick-note { padding-top: 0.5rem; color: var(--soft); }
 
 /* ---- screens behind More ---- */
@@ -676,6 +675,8 @@ nav .add .icon { width: 1.75rem; height: 1.75rem; stroke-width: 2.25; }
   transform: translate(-50%, 0.5rem);
   transition: opacity 180ms, transform 180ms var(--ease-out), visibility 180ms;
 }
+/* In a sheet it is at the top, clear of the number pad. */
+dialog #toast { inset: calc(var(--seen-top, 0px) + var(--safe-top) + 0.5rem) auto auto 50%; margin: 0; border: 0; }
 #toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
 #toast button { margin: -0.75rem -0.5rem; padding: 0.75rem 0.5rem; font-weight: 650; text-decoration: underline; text-underline-offset: 0.2em; }
 
@@ -730,6 +731,11 @@ nav .add .icon { width: 1.75rem; height: 1.75rem; stroke-width: 2.25; }
 .sheet.small p { margin-top: 0.5rem; color: var(--soft); }
 /* The buttons stay in reach when a sheet is taller than the screen. */
 .sheet:has(.sheet-actions) { padding-bottom: 0; scroll-padding-bottom: calc(6rem + var(--safe-bottom)); }
+.sheet-title { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.sheet-title h2 { min-width: 0; overflow-wrap: anywhere; }
+.sheet-title h2:focus, .months h2:focus { outline: none; }
+.sheet-title .text-button { flex: none; margin-block: -0.625rem; color: var(--bar); font-weight: 600; }
+.sheet-actions.one { grid-template-columns: 1fr; }
 .sheet-actions {
   position: sticky;
   bottom: 0;
@@ -755,7 +761,6 @@ section > .field { margin-top: 0; }
   background-color: var(--page);
 }
 textarea { display: block; height: auto; padding: 0.75rem 0.875rem; line-height: 1.45; resize: none; field-sizing: content; }
-textarea::placeholder { color: var(--soft); opacity: 1; }
 #bill-text { min-height: 7.5rem; }
 .money-input { display: flex; align-items: center; gap: 0.375rem; }
 .money-input i { font-style: normal; color: var(--soft); }
@@ -835,7 +840,6 @@ textarea::placeholder { color: var(--soft); opacity: 1; }
 .menu-line { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 0.75rem; padding: 1.125rem var(--gutter) 0.5rem; background: var(--page); }
 .menu-line .icon { margin: 0 0.5rem; color: var(--soft); }
 .menu-line input { flex: 1; min-width: 0; height: 2.75rem; padding: 0; border: 0; outline: none; background: none; font-size: 1.125rem; }
-.menu-line input::placeholder { color: var(--soft); opacity: 1; }
 .menu .row { gap: 0.75rem; width: auto; min-height: 3.25rem; margin: 0 0.5rem; padding: 0.25rem 0.75rem; border-radius: 1rem; cursor: pointer; }
 .menu .tile { width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; }
 .menu .tile .icon { width: 1.25rem; height: 1.25rem; }
@@ -869,8 +873,9 @@ kbd { min-width: 1.5rem; padding: 0.0625rem 0.375rem; border: 1px solid var(--ba
 
 /* ---- entry sheet ---- */
 
-.entry { height: min(48rem, calc(var(--tall) - var(--safe-top) - 0.5rem)); padding-top: 0.5rem; overflow: hidden; }
-.entry form { display: flex; flex-direction: column; height: 100%; }
+.entry { height: min(48rem, calc(var(--tall) - var(--safe-top) - 0.5rem)); padding-top: 0.5rem; }
+/* It fills the sheet, and scrolls where that is too little: a phone on its side, or large text. */
+.entry form { display: flex; flex-direction: column; min-height: 100%; }
 .sheet-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
 .sheet-head > :first-child { justify-self: start; }
 .sheet-head > :last-child { justify-self: end; }
@@ -906,10 +911,10 @@ kbd { min-width: 1.5rem; padding: 0.0625rem 0.375rem; border: 1px solid var(--ba
  
   caret-color: var(--mark);
 }
-.amount input::placeholder { color: var(--soft); opacity: 0.6; }
+.amount input::placeholder { opacity: 0.8; }
 .entry .error { text-align: center; }
 
-.category-scroll { flex: 1; min-height: 0; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); overflow-y: auto; overscroll-behavior: contain; }
+.category-scroll { flex: 1 0 4.5rem; margin: 0 calc(var(--gutter) * -1); padding: 0 var(--gutter); overflow-y: auto; overscroll-behavior: contain; }
 .category-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.375rem; padding: 0.1875rem 0; }
 .category-grid label { position: relative; }
 .category-grid span {
@@ -918,13 +923,15 @@ kbd { min-width: 1.5rem; padding: 0.0625rem 0.375rem; border: 1px solid var(--ba
   align-content: center;
   gap: 0.25rem;
   /* Shorter on small phones, so a cut-off row shows there is more to scroll to. */
-  height: clamp(3.375rem, 6.5dvh, 4.25rem);
-  padding: 0 0.25rem;
+  height: 100%;
+  min-height: clamp(3.375rem, 6.5dvh, 4.25rem);
+  padding: 0.25rem;
   border-radius: 0.875rem;
   background: var(--wash);
 }
 .category-grid .icon { color: var(--bar); }
-.category-grid b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8125rem; line-height: 1.4; }
+.category-grid b { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 0.8125rem; line-height: 1.3; text-align: center; overflow-wrap: anywhere; }
+.category-grid button { height: 100%; }
 .category-grid button span { background: none; box-shadow: inset 0 0 0 1px var(--line); }
 .category-grid button:active span, .category-grid label:active span { opacity: 0.7; }
 .category-grid :checked + span { background: var(--button); color: var(--on-button); }
@@ -946,7 +953,6 @@ kbd { min-width: 1.5rem; padding: 0.0625rem 0.375rem; border: 1px solid var(--ba
 .pill:focus-within { outline: 2px solid var(--bar); outline-offset: 2px; }
 .pill select:focus-visible { outline: none; }
 .note { flex: 1; min-width: 0; padding: 0 0.875rem; border: 0; }
-.note::placeholder { color: var(--soft); opacity: 1; }
 
 .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; margin: 0.5rem 0; }
 .keypad button {
@@ -960,7 +966,19 @@ kbd { min-width: 1.5rem; padding: 0.0625rem 0.375rem; border: 1px solid var(--ba
 }
 /* No fade: in fast typing it holds up the next key, and its vibration with it. */
 .keypad button.down { background: var(--wash); }
+.entry form > :not(.category-scroll) { flex: none; }
 .typing .keypad { display: none; }
+/* On its side, the number pad goes beside the rest. */
+@media (max-height: 34rem) and (min-width: 34rem) {
+  .sheet.entry { max-width: 50rem; }
+  .entry form { display: grid; grid-template: auto auto auto minmax(4.5rem, 1fr) auto auto / minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.25rem; }
+  .entry form > * { grid-column: 1; }
+  .entry .sheet-head { grid-column: 1 / -1; }
+  .entry .category-scroll { contain: size; }
+  .entry .keypad { grid-column: 2; grid-row: 2 / 6; align-content: center; margin: 0; }
+  .entry .button.wide { grid-column: 2; grid-row: 6; align-self: end; }
+}
+@media (max-height: 34rem) { .entry .keypad button { touch-action: pan-y; } }
 .typing .button.wide { margin-top: 0.5rem; }
 @media (max-height: 43rem) {
   .amount { margin-top: 0.25rem; font-size: 2.75rem; }
@@ -1012,7 +1030,6 @@ body::after { view-transition-name: foot; }
 /* Long names without spaces break or shorten instead of widening the page. */
 .band-top h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nudge p { min-width: 0; overflow-wrap: anywhere; }
-.nudge .button { flex: none; }
 
 /* ---- the tour (js/tour.js) ---- */
 
@@ -1221,4 +1238,60 @@ li.sum-line + li.sum-line { border-top: 1px solid var(--line); }
   .story-page > .sticker, .streak-top .sticker { animation: welcome 520ms var(--ease-out); }
   .story-page h2, .story-body { animation: turn 280ms var(--ease-out) backwards; }
   .story-bars i { animation: fills 900ms calc(200ms + var(--n) * 90ms) var(--ease-out) backwards; }
+}
+
+/* ---- large text ---- */
+
+/* When the text is set to about one and a half times or twice its size, a phone is this narrow. Things
+   that sit side by side go under each other, and nothing is cut short. */
+@media (max-width: 18.5rem) {
+  .band-top { flex-wrap: wrap; row-gap: 0.25rem; }
+  .band-top h1, .bar-text b, .limit-line b, .share > span { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
+  .home .band-top { justify-content: space-between; }
+  .logo img { height: 2.25rem; }
+  .logo svg { height: 1.25rem; }
+  .band .sticker, .band .hello .sticker, .band.short .sticker { width: auto; height: min(7.25rem, 34vw); }
+  .band.short { grid-template-columns: 1fr; }
+  .band.short .sticker { justify-self: end; }
+  .hero, .band:has(.sticker) .hero { clear: both; --beside: 0rem; }
+  .about, .hero-foot, .section-head, .limit-line, .bar-text, .day-line, .nudge { flex-wrap: wrap; }
+  .filters, .pair, .more-cards, .themes, .sheet-actions { grid-template-columns: 1fr; }
+  .theme.wide { grid-column: auto; }
+  .row { flex-wrap: wrap; }
+  .row { column-gap: 0.625rem; }
+  .row-text { flex-basis: 5rem; }
+  .band-top .back + h1 { flex-basis: 5.5rem; }
+  .row-text > b, .row-text > small, .category-grid b { display: block; overflow: visible; }
+  .row-amount, .row-side, .limit-line > span, .bar-text span { white-space: normal; overflow-wrap: anywhere; }
+  .quick { flex-wrap: wrap; }
+  .quick-line { flex-basis: 100%; }
+  .quick .button { flex: 1; }
+  .category-grid { grid-template-columns: 1fr 1fr; }
+  .faces { grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); }
+  .faces b { font-size: 0.8125rem; }
+  .face { width: 3.875rem; }
+  .sheet-head, .details, .segments { flex-wrap: wrap; }
+  .sheet-head { display: flex; justify-content: space-between; }
+  .sheet-head .segments { order: 1; width: 100%; }
+  .sheet-head .segments label { flex: 1; }
+  .segments span { min-width: 0; padding-inline: 0.375rem; }
+  .details > .note, .details.extras > * { flex: 1 1 100%; }
+  .forecast-top, .streak-marks { flex-wrap: wrap; }
+  .sum-line { flex-wrap: wrap; }
+  .sum-line b { max-width: 100%; }
+  .calendar { gap: 0.125rem; }
+  .calendar button { font-size: min(0.9375rem, 6vw); }
+  .columns { grid-template-columns: repeat(3, 1fr); }
+  .import-row { flex-wrap: wrap; }
+  nav { padding: 0 0.25rem; }
+  nav a { font-size: min(0.75rem, 3.7vw); }
+  nav .add { width: min(3.75rem, 17vw); height: min(3.75rem, 17vw); }
+  .menu-line .icon { display: none; }
+  .button { overflow-wrap: anywhere; min-width: 0; }
+  .tour-host { flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem; height: auto; }
+  .tour-line { flex: 1 1 100%; max-width: none; padding: 0.5rem 0.75rem; font-size: 0.9375rem; }
+  .tour-line::after { content: none; }
+  .tour-host .sticker { height: min(6rem, 26vw); }
+  .tour-bill, .tour-parts { display: grid; grid-template-columns: 1fr; justify-items: start; }
+  .tour-foot { flex-wrap: wrap; }
 }

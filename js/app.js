@@ -1,9 +1,9 @@
 // Moves between screens and connects taps to actions.
 
 import { state, category, newId, reload, isOurKey, readBackup, replaceAll, eraseAll, csvText, lockOf } from './store.js';
-import { setCurrency, setHidden, money, today, monthOf, shiftMonth, dayInText } from './format.js';
+import { setCurrency, setHidden, money, today, monthOf, shiftMonth, monthName, dayInText } from './format.js';
 import { icon } from './icons.js';
-import { save, ask, share, toast, changed } from './ui.js';
+import { save, ask, share, toast, changed, say, wayBackTo } from './ui.js';
 import { addEntry, changeEntry, changeRepeat, addRepeat, saveEntry } from './entry.js';
 import { openCategory, openCategories, openBudget } from './category.js';
 import * as sheets from './sheets.js';
@@ -83,7 +83,9 @@ function render() {
   setHidden(state.hide);
   window.setLook(state);
   if (!state.categories.some((c) => c.id === view.category)) view.category = '';
+  const goBackTo = main.contains(document.activeElement) && wayBackTo(document.activeElement);
   main.innerHTML = draw(id);
+  if (goBackTo) goBackTo(); // a screen reader or keyboard stays where it was
   main.removeAttribute('aria-busy');
   // Hidden amounts keep the usual size, so the page does not jump when the eye is tapped.
   if (!state.hide) for (const el of main.querySelectorAll('.hero')) el.style.setProperty('--n', el.textContent.length);
@@ -117,6 +119,7 @@ function setMonth(month) {
   view.month = month;
   view.query = '';
   render();
+  say(monthName(month));
 }
 
 // ---- files ----
@@ -225,6 +228,14 @@ function drawPicture() {
 
 // ---- one-line add ----
 
+function showLine(line) {
+  view.line = line;
+  const box = document.getElementById('quick');
+  if (!box) return;
+  box.value = line;
+  document.getElementById('quick-preview').innerHTML = screens.quickPreview();
+}
+
 main.addEventListener('submit', (e) => {
   if (e.target.matches('[data-bill-person]')) { e.preventDefault(); addBillPerson(e.target); return; }
   if (!e.target.matches('[data-quick]')) return;
@@ -237,26 +248,29 @@ main.addEventListener('submit', (e) => {
   if (!found.amount) return; // the preview already says what is missing
 
   const entry = { ...found, id: newId(), method: found.method || state.lastMethod, created: Date.now() };
+  let newTrip = null;
   const wanted = tripName.toLowerCase();
   const plain = (name) => name.toLowerCase().replace(/\s+/g, '');
   const known = wanted && state.trips.find((t) => plain(t.name) === wanted);
   if (known) entry.trip = known.id;
   else if (wanted) {
-    const made = { id: newId(), name: tripName };
-    if (!save((s) => { s.trips.push(made); })) return;
-    entry.trip = made.id;
+    newTrip = { id: newId(), name: tripName };
+    entry.trip = newTrip.id;
   } else if (state.activeTrip) entry.trip = state.activeTrip;
 
   document.activeElement?.blur();
+  const line = view.line;
   if (!entry.category) {
     view.line = '';
     render();
-    addEntry(entry);
+    // Closed without saving, the line comes back. Saved after all, it goes.
+    addEntry(entry, { newTrip, closed: (saved) => {
+      if (saved ? view.line === line : !view.line) showLine(saved ? '' : line);
+    } });
     return;
   }
-  const line = view.line;
   view.line = '';
-  if (saveEntry(entry)) {
+  if (saveEntry(entry, null, newTrip)) {
     toast(`${money(entry.amount)} ${entry.kind === 'income' ? 'received as' : 'spent on'} ${category(entry.category).name}`, { label: 'Change', run: () => changeEntry(entry.id) });
   } else view.line = line;
 });
@@ -290,6 +304,7 @@ const actions = {
   theme: (id) => changeLook('theme', id),
   mode: (id) => changeLook('mode', id),
   looks: openLooks,
+  months: () => screens.openMonths((month) => { view.month = month; location.hash = '#/insights'; }),
   tour: () => openTour(act, { installed: installed() }),
   streak: openStreak,
   forecast: openForecast,
@@ -405,12 +420,23 @@ document.addEventListener('click', (e) => {
   main.querySelector(month ? `[data-month="${month}"]` : `[data-go-month="${goMonth}"]`)?.focus({ preventScroll: true });
 });
 
+// Once typing pauses, or every letter would be read out.
+let finding;
+function sayFound() {
+  clearTimeout(finding);
+  finding = setTimeout(() => {
+    const n = screens.shownEntries().length;
+    if (route().name === 'history') say(n ? `${n} ${n === 1 ? 'entry' : 'entries'}` : 'Nothing found');
+  }, 700);
+}
+
 main.addEventListener('input', (e) => {
   billInput(e);
   if (e.target.id === 'search') {
     view.query = e.target.value;
     view.shown = 0;
     document.getElementById('history-list').innerHTML = screens.historyList();
+    sayFound();
   }
   if (e.target.id === 'quick') {
     view.line = e.target.value;
@@ -423,17 +449,14 @@ main.addEventListener('change', (e) => {
     view.category = e.target.value;
     view.shown = 0;
     document.getElementById('history-list').innerHTML = screens.historyList();
-  }
-  if (e.target.id === 'month-jump' && e.target.value) {
-    view.month = e.target.value;
-    location.hash = '#/insights';
+    sayFound();
   }
   const { name: field, value } = e.target;
   if (field === 'theme' || field === 'mode') changeLook(field, value);
   if (e.target.id === 'currency') save((s) => { s.currency = e.target.value; });
+  if (e.target.id === 'keys') save((s) => { s.keys = e.target.checked; });
   if (e.target.id === 'buzz') {
     save((s) => { s.buzz = e.target.checked; });
-    document.getElementById('buzz').focus({ preventScroll: true });
     buzz(); // so turning it on shows what it feels like
   }
   if (e.target.id === 'restore-file') restore(e.target);

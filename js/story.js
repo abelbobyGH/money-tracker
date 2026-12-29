@@ -2,7 +2,7 @@
 // one to share. The picture never has amounts in it.
 
 import { state, commit, entriesIn, sum, spentIn, groupTotals, category } from './store.js';
-import { money, today, monthOf, shiftMonth, monthName, monthShort, lastDay, dayLabel } from './format.js';
+import { money, today, monthOf, shiftMonth, monthName, monthShort, lastDay, dayLabel, daysText } from './format.js';
 import { icon } from './icons.js';
 import { esc, openSheet, changed } from './ui.js';
 import { sticker, stickerFile } from './mascots.js';
@@ -12,7 +12,6 @@ import { bestIn } from './streak.js';
 import { sweep } from './sweep.js';
 
 const LEAST = 5; // entries, for a story worth telling
-const daysText = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
 const nameOf = (month) => monthName(month).split(' ')[0];
 
 const countIn = (month) => entriesIn(month).filter((e) => e.kind === 'expense').length;

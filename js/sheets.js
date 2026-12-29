@@ -113,7 +113,7 @@ export function openUpi(done = () => {}) {
     title: 'Your UPI ID',
     intro: 'It goes into the QR code so a friend’s payment reaches you. It stays on this phone.',
     body: textField('upi', 'UPI ID', state.upi.id, { max: 97, hint: 'Like name@bank. Your UPI app shows it on your profile.', extra: 'inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false"' })
-      + textField('name', 'Your name', state.upi.name, { max: 40 }),
+      + textField('name', 'Your name', state.upi.name, { max: 40, auto: 'name' }),
     remove: state.upi.id ? 'Remove' : '',
     onRemove: () => {
       const before = { ...state.upi };
